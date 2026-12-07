@@ -1,0 +1,175 @@
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Heart, Loader2 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { authApi } from '../../services/api';
+
+const LoginPage: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+  const successMessage = (location.state as { message?: string } | null)?.message || '';
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPwd, setShowPwd] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await authApi.login({ username, password });
+      const jwtData = res.data.data; // unwrap ApiDataResponse { success, message, data, status }
+      login(jwtData);               // AuthContext decodes JWT to get role/id/username
+      // Decode claims for immediate navigation
+      const payload = JSON.parse(atob(jwtData.accessToken.split('.')[1]));
+      if (jwtData.mustChangePassword || payload.mustChangePassword) {
+        navigate('/change-password-required', { replace: true });
+        return;
+      }
+      const role = payload.role as string;
+      if (role === 'ADMIN') navigate('/admin/dashboard');
+      else if (role === 'DOCTOR') navigate('/doctor/dashboard');
+      else navigate('/patient/home');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Tên đăng nhập hoặc mật khẩu không đúng.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen">
+      {/* Left Banner */}
+      <div className="hidden lg:flex flex-[0_0_58%] bg-gradient-to-br from-blue-600 via-blue-700 to-blue-900 relative overflow-hidden items-center justify-center p-16">
+        <div className="relative z-10 max-w-md text-white">
+          <div className="mb-7">
+            <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center relative">
+              <Heart size={40} fill="white" className="text-white" />
+              <span className="absolute -top-1 right-2 text-xl font-black text-white/90">+</span>
+            </div>
+          </div>
+          <h1 className="text-5xl font-extrabold text-white mb-3 tracking-tight">MedCare+</h1>
+          <p className="text-xl text-blue-100 mb-9">Hệ thống quản lý bệnh viện toàn diện</p>
+          <div className="flex flex-col gap-3">
+            {['Quản lý lịch hẹn thông minh', 'Hồ sơ bệnh án điện tử', 'Kết nối bác sĩ – bệnh nhân'].map((f) => (
+              <div key={f} className="text-base font-medium text-blue-100">✦ {f}</div>
+            ))}
+          </div>
+        </div>
+        {/* Decorations */}
+        <div className="absolute w-96 h-96 bg-white/5 rounded-full -top-24 -right-24" />
+        <div className="absolute w-60 h-60 bg-white/5 rounded-full bottom-12 -left-20" />
+        <div className="absolute w-40 h-40 bg-white/5 rounded-full top-1/2 right-10" />
+      </div>
+
+      {/* Right Form */}
+      <div className="flex-1 flex items-center justify-center p-8 bg-white">
+        <div className="w-full max-w-sm">
+          <div className="flex items-center gap-2.5 mb-7">
+            <div className="relative w-7 h-7 bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg flex items-center justify-center">
+              <Heart size={14} fill="white" className="text-white" />
+              <span className="absolute -top-0.5 right-0.5 text-[9px] font-black text-white">+</span>
+            </div>
+            <span className="text-base font-bold text-blue-600">MedCare+</span>
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-1.5">Đăng nhập hệ thống</h2>
+          <p className="text-sm text-gray-500 mb-6">Chào mừng trở lại! Vui lòng đăng nhập để tiếp tục.</p>
+
+          {successMessage && !error && (
+            <div className="mb-4 px-4 py-2.5 rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm">
+              {successMessage}
+            </div>
+          )}
+
+          {error && (
+            <div id="login-error" className="mb-4 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} id="login-form" className="space-y-4">
+            <div>
+              <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="login-username">
+                Tên đăng nhập
+              </label>
+              <input
+                id="login-username"
+                type="text"
+                className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400"
+                placeholder="Nhập tên đăng nhập"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+                autoComplete="username"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="login-password">
+                Mật khẩu
+              </label>
+              <div className="relative flex items-center">
+                <input
+                  id="login-password"
+                  type={showPwd ? 'text' : 'password'}
+                  className="w-full px-3 py-2.5 pr-11 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400"
+                  placeholder="Nhập mật khẩu"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                />
+                <button
+                  type="button"
+                  id="toggle-password"
+                  className="absolute right-3 text-gray-400 hover:text-blue-600 transition-colors"
+                  onClick={() => setShowPwd(!showPwd)}
+                >
+                  {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center">
+              <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="login-remember"
+                  className="accent-blue-600 w-4 h-4"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                />
+                Ghi nhớ đăng nhập
+              </label>
+              <Link id="forgot-link" to="/forgot-password" className="text-sm font-medium text-blue-600 hover:text-blue-800">
+                Quên mật khẩu?
+              </Link>
+            </div>
+
+            <button
+              type="submit"
+              id="login-submit"
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              disabled={loading}
+            >
+              {loading ? <><Loader2 size={18} className="spin" /> Đang đăng nhập...</> : 'Đăng nhập'}
+            </button>
+          </form>
+
+          <p className="text-center text-sm text-gray-500 mt-5">
+            Chưa có tài khoản?{' '}
+            <Link id="register-link" to="/register" className="font-medium text-blue-600 hover:text-blue-800">
+              Đăng ký ngay
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default LoginPage;

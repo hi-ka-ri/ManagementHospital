@@ -1,0 +1,655 @@
+{
+  "info": {
+    "name": "HospitalManagementAPI — Full Collection",
+    "description": "Bộ sưu tập đầy đủ toàn bộ API của Hệ thống Quản lý Bệnh viện.\n\nHướng dẫn:\n1. Đặt baseUrl = http://localhost:8080\n2. Đăng nhập ở folder Auth → copy accessToken vào biến {{token}}\n3. Các request cần xác thực đã có header Bearer {{token}} sẵn",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "doctorToken", "value": "" },
+    { "key": "patientToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "🔐 Auth",
+      "item": [
+        {
+          "name": "Login (Admin)",
+          "event": [{ "listen": "test", "script": { "exec": ["var r = pm.response.json(); if(r.data && r.data.accessToken) pm.collectionVariables.set('token', r.data.accessToken);"], "type": "text/javascript" }}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\"username\": \"admin\", \"password\": \"123456\"}" }
+          }
+        },
+        {
+          "name": "Login (Doctor)",
+          "event": [{ "listen": "test", "script": { "exec": ["var r = pm.response.json(); if(r.data && r.data.accessToken) pm.collectionVariables.set('doctorToken', r.data.accessToken);"], "type": "text/javascript" }}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\"username\": \"doctor\", \"password\": \"123456\"}" }
+          }
+        },
+        {
+          "name": "Login (Patient)",
+          "event": [{ "listen": "test", "script": { "exec": ["var r = pm.response.json(); if(r.data && r.data.accessToken) pm.collectionVariables.set('patientToken', r.data.accessToken);"], "type": "text/javascript" }}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\"username\": \"patient\", \"password\": \"123456\"}" }
+          }
+        },
+        {
+          "name": "Register Patient",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": { "mode": "raw", "raw": "{\"username\": \"newpatient\", \"email\": \"newpatient@hospital.com\", \"fullName\": \"New Patient\", \"phone\": \"0900123456\", \"password\": \"123456\"}" }
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/refresh",
+            "body": { "mode": "raw", "raw": "{\"refreshToken\": \"PASTE_REFRESH_TOKEN_HERE\"}" }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/forgot-password",
+            "body": { "mode": "raw", "raw": "{\"email\": \"patient1@gmail.com\"}" },
+            "description": "Luôn trả 200 với thông báo chung (không lộ email tồn tại hay không). Không trả resetToken trong response; gửi email thật qua SMTP (profile dev log token ra console)."
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/reset-password",
+            "body": { "mode": "raw", "raw": "{\"resetToken\": \"PASTE_RESET_TOKEN_FROM_EMAIL\", \"newPassword\": \"newpass123\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍💼 Admin — Users",
+      "item": [
+        {
+          "name": "Get All Users (paginated + search)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/users?page=0&size=10&keyword="
+          }
+        },
+        {
+          "name": "Get User By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/1"
+          }
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/admin/users",
+            "body": { "mode": "raw", "raw": "{\"username\": \"doctor2\", \"email\": \"doctor2@hospital.com\", \"fullName\": \"BS. Tran Van B\", \"phone\": \"0901234567\", \"role\": \"DOCTOR\", \"active\": true}" }
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/2",
+            "body": { "mode": "raw", "raw": "{\"email\": \"doctor.updated@hospital.com\", \"fullName\": \"BS. Nguyen Van A\", \"phone\": \"0909999999\", \"role\": \"DOCTOR\", \"active\": true}" }
+          }
+        },
+        {
+          "name": "Deactivate User",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/3/deactivate"
+          }
+        },
+        {
+          "name": "Activate User",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/3/activate"
+          }
+        },
+        {
+          "name": "Reset User Password (random 12-char temporaryPassword)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/3/reset-password",
+            "description": "Sinh mật khẩu tạm ngẫu nhiên 12 ký tự, trả về một lần trong data.temporaryPassword và đánh dấu mustChangePassword=true để buộc user đổi mật khẩu ở lần đăng nhập kế tiếp."
+          }
+        },
+        {
+          "name": "Get Users By Role",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/role/DOCTOR?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Inactive Users",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/inactive?page=0&size=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍💼 Admin — Dashboard",
+      "item": [
+        {
+          "name": "Overall Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/stats"
+          }
+        },
+        {
+          "name": "Appointments By Status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/appointments-by-status"
+          }
+        },
+        {
+          "name": "Appointments By Month (current year)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/appointments-by-month"
+          }
+        },
+        {
+          "name": "Appointments By Month (custom year)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/appointments-by-month?year=2026"
+          }
+        },
+        {
+          "name": "Top Doctors (top 5)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/top-doctors?limit=5"
+          }
+        },
+        {
+          "name": "Users By Role",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/users-by-role"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍💼 Admin — Appointments",
+      "item": [
+        {
+          "name": "Get All Appointments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/appointments?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Today Appointments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/appointments/today?page=0&size=20"
+          }
+        },
+        {
+          "name": "Filter Appointments (by status)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/appointments/filter?status=PENDING&page=0&size=10"
+          }
+        },
+        {
+          "name": "Filter Appointments (by doctor + date range)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/appointments/filter?doctorId=2&from=2026-01-01T00:00:00&to=2026-12-31T23:59:59&page=0&size=10"
+          }
+        },
+        {
+          "name": "Update Appointment Status (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/admin/appointments/1/status",
+            "body": { "mode": "raw", "raw": "{\"status\": \"APPROVED\"}" }
+          }
+        },
+        {
+          "name": "Delete Appointment",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/appointments/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍💼 Admin — Medical Records",
+      "item": [
+        {
+          "name": "Get All Records",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/records?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Record By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/records/1"
+          }
+        },
+        {
+          "name": "Filter Records",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/records/filter?doctorId=2&page=0&size=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍💼 Admin — Reviews",
+      "item": [
+        {
+          "name": "Get All Reviews",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/reviews?page=0&size=10"
+          }
+        },
+        {
+          "name": "Delete Review",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/reviews/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍💼 Admin — Audit Logs",
+      "item": [
+        {
+          "name": "Get All Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/audit-logs?page=0&size=20"
+          }
+        },
+        {
+          "name": "Filter Audit Logs (by username)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/audit-logs/filter?username=doctor&page=0&size=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍⚕️ Doctor — Dashboard & Appointments",
+      "item": [
+        {
+          "name": "Doctor Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/dashboard"
+          }
+        },
+        {
+          "name": "Get All My Appointments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/appointments?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Today Appointments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/appointments/today?page=0&size=20"
+          }
+        },
+        {
+          "name": "Filter Appointments (by status)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/appointments/filter?status=PENDING&page=0&size=10"
+          }
+        },
+        {
+          "name": "Filter Appointments (date range)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/appointments/filter?from=2026-07-01T00:00:00&to=2026-07-31T23:59:59&page=0&size=10"
+          }
+        },
+        {
+          "name": "Approve Appointment",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/doctor/appointments/1/status",
+            "body": { "mode": "raw", "raw": "{\"status\": \"APPROVED\"}" }
+          }
+        },
+        {
+          "name": "Complete Appointment",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/doctor/appointments/1/status",
+            "body": { "mode": "raw", "raw": "{\"status\": \"COMPLETED\"}" }
+          }
+        },
+        {
+          "name": "Reject Appointment",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/doctor/appointments/1/status",
+            "body": { "mode": "raw", "raw": "{\"status\": \"REJECTED\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍⚕️ Doctor — Medical Records",
+      "item": [
+        {
+          "name": "Upload Medical Record (multipart)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/records/upload",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "appointmentId", "value": "1", "type": "text" },
+                { "key": "diagnosis", "value": "Bệnh nhân bị cảm cúm thông thường. Kê đơn thuốc Paracetamol.", "type": "text" },
+                { "key": "file", "type": "file", "description": "Chọn file PDF/image bệnh án" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get My Records",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/records?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Record By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/records/1"
+          }
+        },
+        {
+          "name": "Update Record Diagnosis",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/doctor/records/1",
+            "body": { "mode": "raw", "raw": "{\"diagnosis\": \"Cập nhật: Bệnh nhân cần tái khám sau 1 tuần.\"}" }
+          }
+        },
+        {
+          "name": "Get Records By Patient",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/records/patient/3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👨‍⚕️ Doctor — Profile & Patients",
+      "item": [
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/profile"
+          }
+        },
+        {
+          "name": "Update My Profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/doctor/profile",
+            "body": { "mode": "raw", "raw": "{\"fullName\": \"BS. Nguyen Van An\", \"phone\": \"0912345678\"}" }
+          }
+        },
+        {
+          "name": "Get My Patients",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/patients"
+          }
+        },
+        {
+          "name": "Get Reviews Received",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{doctorToken}}" }],
+            "url": "{{baseUrl}}/api/v1/doctor/reviews?page=0&size=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "🧑‍⚕️ Patient — Appointments",
+      "item": [
+        {
+          "name": "Book Appointment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/patient/appointments",
+            "body": { "mode": "raw", "raw": "{\"doctorId\": 2, \"appointmentTime\": \"2026-08-15T09:00:00\", \"symptomDescription\": \"Đau đầu, chóng mặt, khó ngủ\"}" }
+          }
+        },
+        {
+          "name": "Get Appointment History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/appointments?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Appointment Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/appointments/1"
+          }
+        },
+        {
+          "name": "Get Upcoming Appointments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/appointments/upcoming?page=0&size=10"
+          }
+        },
+        {
+          "name": "Cancel Appointment",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/appointments/1/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "🧑‍⚕️ Patient — Records, Reviews & Doctors",
+      "item": [
+        {
+          "name": "Get My Medical Records",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/records?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Medical Record Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/records/1"
+          }
+        },
+        {
+          "name": "Submit Review (after COMPLETED appointment)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/patient/reviews",
+            "body": { "mode": "raw", "raw": "{\"appointmentId\": 1, \"rating\": 5, \"comment\": \"Bác sĩ rất tận tâm, giải thích rõ ràng.\"}" }
+          }
+        },
+        {
+          "name": "Get My Reviews",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/reviews?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get All Doctors",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/doctors"
+          }
+        },
+        {
+          "name": "Search Doctor By Name",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/doctors/search?name=nguyen&page=0&size=10"
+          }
+        },
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patient/profile"
+          }
+        },
+        {
+          "name": "Update My Profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/patient/profile",
+            "body": { "mode": "raw", "raw": "{\"fullName\": \"Nguyen Thi Lan\", \"phone\": \"0987654321\"}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🌐 Public — Doctor Profile",
+      "item": [
+        {
+          "name": "Get Doctor Reviews (by doctorId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reviews/doctors/2?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get Doctor Profile (rating + recent reviews)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reviews/doctors/2/profile"
+          }
+        }
+      ]
+    }
+  ]
+}
