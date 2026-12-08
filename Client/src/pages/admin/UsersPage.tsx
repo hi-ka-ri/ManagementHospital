@@ -46,7 +46,7 @@ const UsersPage: React.FC = () => {
         setTotalPages(pageData.totalPages || 1);
         setTotalElements(pageData.totalElements || pageData.content.length);
       }
-    } catch {} finally { setLoading(false); }
+      } catch { /* ignore fetch error */ } finally { setLoading(false); }
   }, [page, pageSize, search, roleFilter]);
 
   useEffect(() => { fetchUsers(); }, [fetchUsers]);
@@ -99,12 +99,12 @@ const UsersPage: React.FC = () => {
       // When editing, send null password if not changing it (backend ignores null password)
       const payload = {
         ...form,
-        active: (form as any).active,
+        active: form.active,
         password: form.password.trim() || null,
       };
       if (editUser) {
         await adminApi.updateUser(editUser.id, payload);
-        setUsers(p => p.map(u => u.id === editUser.id ? { ...u, fullName:form.fullName, email:form.email, phone:form.phone, role:form.role, active:(form as any).active } : u));
+        setUsers(p => p.map(u => u.id === editUser.id ? { ...u, fullName:form.fullName, email:form.email, phone:form.phone, role:form.role, active:form.active } : u));
         addToast('Cập nhật thành công!', 'success');
       } else {
         const res = await adminApi.createUser(payload);
@@ -112,7 +112,10 @@ const UsersPage: React.FC = () => {
         addToast('Thêm thành công!', 'success');
       }
       setModalOpen(false);
-    } catch (err: any) { addToast(err.response?.data?.message || 'Lỗi lưu người dùng', 'error'); }
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      addToast(apiErr.response?.data?.message || 'Lỗi lưu người dùng', 'error');
+    }
     finally { setSaving(false); }
   };
 
@@ -280,17 +283,17 @@ const UsersPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-[13px] font-medium text-gray-700 mb-1.5">Vai trò</label>
-              <select id="user-role" className={inp} value={form.role} onChange={e => setForm(p => ({...p, role: e.target.value as any}))}>
+              <select id="user-role" className={inp} value={form.role} onChange={e => setForm(p => ({...p, role: e.target.value as 'DOCTOR' | 'PATIENT'}))}>
                 {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-[13px] font-medium text-gray-700 mb-1.5">Kích hoạt</label>
               <label className="flex items-center gap-2.5 cursor-pointer mt-2.5">
-                <div className={`relative w-11 h-6 rounded-full transition-colors ${(form as any).active ? 'bg-blue-600' : 'bg-gray-300'}`} onClick={() => setForm(p => ({...p, active: !(p as any).active}))}>
-                  <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${(form as any).active ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                <div className={`relative w-11 h-6 rounded-full transition-colors ${form.active ? 'bg-blue-600' : 'bg-gray-300'}`} onClick={() => setForm(p => ({...p, active: !p.active}))}>
+                  <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${form.active ? 'translate-x-5' : 'translate-x-0.5'}`} />
                 </div>
-                <span className="text-sm text-gray-700">{(form as any).active ? 'Hoạt động' : 'Bị khóa'}</span>
+                <span className="text-sm text-gray-700">{form.active ? 'Hoạt động' : 'Bị khóa'}</span>
               </label>
             </div>
           </div>

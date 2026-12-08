@@ -31,7 +31,7 @@
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": "{{baseUrl}}/api/v1/auth/login",
-            "body": { "mode": "raw", "raw": "{\"username\": \"doctor\", \"password\": \"123456\"}" }
+            "body": { "mode": "raw", "raw": "{\"username\": \"doctor1\", \"password\": \"123456\"}" }
           }
         },
         {
@@ -41,7 +41,7 @@
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": "{{baseUrl}}/api/v1/auth/login",
-            "body": { "mode": "raw", "raw": "{\"username\": \"patient\", \"password\": \"123456\"}" }
+            "body": { "mode": "raw", "raw": "{\"username\": \"patient1\", \"password\": \"123456\"}" }
           }
         },
         {
@@ -66,8 +66,19 @@
           "name": "Logout",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": "{{baseUrl}}/api/v1/auth/logout"
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "body": { "mode": "raw", "raw": "{\"refreshToken\": \"PASTE_REFRESH_TOKEN_HERE\"}" }
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/change-password",
+            "body": { "mode": "raw", "raw": "{\"oldPassword\": \"CURRENT_OR_TEMP_PASSWORD\", \"newPassword\": \"NewStrongPass@2026\"}" },
+            "description": "Đổi mật khẩu (dùng cả cho luồng bắt buộc đổi mật khẩu khi mustChangePassword=true)."
           }
         },
         {
@@ -131,9 +142,9 @@
         {
           "name": "Deactivate User",
           "request": {
-            "method": "PUT",
+            "method": "DELETE",
             "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-            "url": "{{baseUrl}}/api/v1/admin/users/3/deactivate"
+            "url": "{{baseUrl}}/api/v1/admin/users/3"
           }
         },
         {
@@ -647,6 +658,29 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/reviews/doctors/2/profile"
+          }
+        },
+        {
+          "name": "Actuator Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/actuator/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "🤖 AI Assistant",
+      "item": [
+        {
+          "name": "Chat with AI Assistant (Patient)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{patientToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/ai/chat",
+            "body": { "mode": "raw", "raw": "{\"message\": \"Xem lịch khám của tôi\"}" },
+            "description": "Trợ lý tra cứu thông tin hệ thống (ẩn danh PII, không chẩn đoán/kê đơn, giới hạn 20 lượt/giờ bằng Redis trả 429 khi vượt)."
           }
         }
       ]

@@ -4,6 +4,14 @@ import { doctorApi } from '../../services/api';
 import Pagination from '../../components/common/Pagination';
 import type { Review, PageResponse } from '../../types';
 
+const Stars = ({ rating, size = 15 }: { rating: number; size?: number }) => (
+  <div className="flex gap-0.5">
+    {Array.from({ length: 5 }).map((_, i) => (
+      <Star key={i} size={size} className={i < rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-200'} />
+    ))}
+  </div>
+);
+
 const DoctorReviewsPage: React.FC = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [total, setTotal] = useState(0);
@@ -34,14 +42,6 @@ const DoctorReviewsPage: React.FC = () => {
   }, []);
 
   useEffect(() => { load(page); }, [page, load]);
-
-  const Stars = ({ rating, size = 15 }: { rating: number; size?: number }) => (
-    <div className="flex gap-0.5">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Star key={i} size={size} className={i < rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-200'} />
-      ))}
-    </div>
-  );
 
   const fmtDate = (s: string) => { try { return new Date(s).toLocaleDateString('vi-VN'); } catch { return s; } };
 

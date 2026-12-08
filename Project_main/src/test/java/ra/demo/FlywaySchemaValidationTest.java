@@ -1,0 +1,49 @@
+package ra.demo;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:h2:mem:hospital_flyway_validate;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.flyway.enabled=true",
+        "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect"
+})
+class FlywaySchemaValidationTest {
+
+    @Autowired
+    private DataSource dataSource;
+
+    @Test
+    void flywayV1SchemaShouldPassHibernateValidate() throws Exception {
+        Set<String> tables = new HashSet<>();
+        try (Connection conn = dataSource.getConnection();
+             ResultSet rs = conn.getMetaData().getTables(null, null, "%", new String[]{"TABLE"})) {
+            while (rs.next()) {
+                tables.add(rs.getString("TABLE_NAME").toLowerCase());
+            }
+        }
+        assertTrue(tables.contains("users"));
+        assertTrue(tables.contains("medicines"));
+        assertTrue(tables.contains("appointment"));
+        assertTrue(tables.contains("medical_record"));
+        assertTrue(tables.contains("prescribed_medicines"));
+        assertTrue(tables.contains("reviews"));
+        assertTrue(tables.contains("audit_logs"));
+        assertTrue(tables.contains("refresh_token"));
+        assertTrue(tables.contains("password_reset_token"));
+    }
+}

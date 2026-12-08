@@ -42,7 +42,7 @@ const AppointmentsAdminPage: React.FC = () => {
         setAppointments(pageData.content);
         setTotalPages(pageData.totalPages || 1);
       }
-    } catch {} finally { setLoading(false); }
+    } catch { /* ignore */ } finally { setLoading(false); }
   }, [page, statusFilter, search]);
 
   useEffect(() => { fetchData(); }, [fetchData]);

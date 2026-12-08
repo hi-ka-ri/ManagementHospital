@@ -45,7 +45,7 @@ const DoctorDashboard: React.FC = () => {
             todayAppointments: list.length,
             pendingAppointments: list.filter((a: Appointment) => a.status === 'PENDING').length,
           }));
-        } catch {}
+        } catch { /* ignore */ }
       } finally {
         setLoading(false);
       }

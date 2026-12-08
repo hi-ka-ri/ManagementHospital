@@ -1,0 +1,146 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    name: Build & Push Images to GHCR
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend_image: ${{ steps.meta.outputs.backend_image }}
+      client_image: ${{ steps.meta.outputs.client_image }}
+      sha_tag: ${{ steps.meta.outputs.sha_tag }}
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Compute lowercase GHCR image names and tags
+        id: meta
+        run: |
+          REPO_LOWER=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+          COMMIT_SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+          SHORT_SHA=$(echo "${COMMIT_SHA}" | cut -c1-12)
+          echo "repo_lower=${REPO_LOWER}" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "backend_image=ghcr.io/${REPO_LOWER}-backend:sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "client_image=ghcr.io/${REPO_LOWER}-client:sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Project_main
+          file: ./Project_main/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.repo_lower }}-backend:${{ steps.meta.outputs.sha_tag }}
+            ghcr.io/${{ steps.meta.outputs.repo_lower }}-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push client image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Client
+          file: ./Client/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.repo_lower }}-client:${{ steps.meta.outputs.sha_tag }}
+            ghcr.io/${{ steps.meta.outputs.repo_lower }}-client:latest
+          cache-from: type=gha,scope=client
+          cache-to: type=gha,mode=max,scope=client
+
+  deploy:
+    name: Deploy to Self-Hosted Ubuntu Runner
+    needs: build-and-push
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/management-hospital' }}
+      BACKEND_IMAGE: ${{ needs.build-and-push.outputs.backend_image }}
+      CLIENT_IMAGE: ${{ needs.build-and-push.outputs.client_image }}
+    steps:
+      - name: Checkout repository (compose file)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Verify deployment directory and .env file
+        run: |
+          if [ ! -d "$DEPLOY_DIR" ]; then
+            echo "ERROR: Deployment directory '$DEPLOY_DIR' does not exist."
+            exit 1
+          fi
+          if [ ! -f "$DEPLOY_DIR/.env" ]; then
+            echo "ERROR: Missing '$DEPLOY_DIR/.env'. Copy .env.example to '$DEPLOY_DIR/.env' and configure secrets."
+            exit 1
+          fi
+          cp docker-compose.yml "$DEPLOY_DIR/docker-compose.yml"
+
+      - name: Log in to GHCR on self-hosted runner
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_READ_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull new images and restart services
+        run: |
+          cd "$DEPLOY_DIR"
+          docker compose --env-file .env pull backend client
+          docker compose --env-file .env up -d --no-build --remove-orphans
+
+      - name: Verify backend /actuator/health
+        run: |
+          cd "$DEPLOY_DIR"
+          BACKEND_PORT=$(grep -E '^BACKEND_PORT=' .env | cut -d '=' -f2- || true)
+          BACKEND_PORT=${BACKEND_PORT:-8080}
+          HEALTH_URL="http://127.0.0.1:${BACKEND_PORT}/actuator/health"
+          echo "Checking health endpoint: $HEALTH_URL"
+          for i in $(seq 1 30); do
+            RESPONSE=$(curl -fsS "$HEALTH_URL" 2>/dev/null || true)
+            if echo "$RESPONSE" | grep -q '"status":"UP"'; then
+              echo "Backend is healthy: $RESPONSE"
+              exit 0
+            fi
+            echo "Waiting for backend healthcheck ($i/30)..."
+            sleep 3
+          done
+          echo "ERROR: Backend healthcheck failed!"
+          docker compose --env-file .env logs --tail=50 backend
+          exit 1
+
+      - name: Cleanup dangling images & logout GHCR
+        if: always()
+        run: |
+          docker logout ghcr.io || true
+          docker image prune -f || true

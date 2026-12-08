@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import ra.demo.model.entity.User;
 import ra.demo.model.enums.RoleName;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -29,6 +30,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
                                                                              Pageable pageable);
 
     Page<User> findByRoleAndActiveTrue(RoleName role, Pageable pageable);
+
+    List<User> findByRoleAndActiveTrueOrderByFullNameAsc(RoleName role);
 
     // Lọc theo role (bất kể active/inactive)
     Page<User> findByRole(RoleName role, Pageable pageable);

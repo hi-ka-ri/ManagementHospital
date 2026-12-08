@@ -1,5 +1,8 @@
 package ra.demo.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +21,15 @@ import ra.demo.service.AiAssistantService;
 public class AiAssistantController {
     private final AiAssistantService service;
 
+    @Operation(
+            summary = "Tra cứu thông tin hệ thống qua trợ lý AI",
+            description = "Hỗ trợ tra cứu thông tin trong hệ thống (không chẩn đoán, không kê đơn thuốc). "
+                    + "Giới hạn số lượt gọi theo người dùng bằng Redis."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Nhận phản hồi từ trợ lý AI thành công"),
+            @ApiResponse(responseCode = "429", description = "Vượt quá giới hạn số lượt gọi trợ lý AI trong giờ")
+    })
     @PostMapping("/chat")
     public ResponseEntity<ApiDataResponse<String>> chat(
             @Valid @RequestBody AiChatRequest request,

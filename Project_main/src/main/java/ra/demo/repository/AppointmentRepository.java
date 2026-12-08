@@ -2,6 +2,7 @@ package ra.demo.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,6 +24,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     Page<Appointment> findByPatient(User patient, Pageable pageable);
 
     Page<Appointment> findByDoctor(User doctor, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"patient", "doctor"})
+    List<Appointment> findByDoctorIdOrderByAppointmentTimeDesc(Long doctorId);
+
+    @EntityGraph(attributePaths = {"patient", "doctor"})
+    List<Appointment> findByDoctorIdAndAppointmentTimeBetweenOrderByAppointmentTimeAsc(
+            Long doctorId, LocalDateTime from, LocalDateTime to);
+
+    @EntityGraph(attributePaths = {"patient", "doctor"})
+    List<Appointment> findByPatientIdOrderByAppointmentTimeDesc(Long patientId);
+
+    long countByDoctorIdAndStatus(Long doctorId, AppointmentStatus status);
 
     // Lọc theo status
     Page<Appointment> findByStatus(AppointmentStatus status, Pageable pageable);

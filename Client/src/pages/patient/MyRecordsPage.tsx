@@ -18,7 +18,7 @@ const MyRecordsPage: React.FC = () => {
       const payload = res.data?.data ?? res.data;
       const list = Array.isArray(payload) ? payload : (payload?.content ?? []);
       setRecords(list);
-    } catch {} finally { setLoading(false); }
+    } catch { /* ignore */ } finally { setLoading(false); }
   }, []);
 
   useEffect(() => { fetchData(); }, [fetchData]);

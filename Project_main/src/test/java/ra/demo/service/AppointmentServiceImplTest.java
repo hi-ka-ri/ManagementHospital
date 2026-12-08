@@ -50,6 +50,9 @@ class AppointmentServiceImplTest {
 
         assertEquals(AppointmentStatus.PENDING, res.getStatus());
         assertEquals(2L, res.getDoctorId());
+        var inOrder = inOrder(userRepo);
+        inOrder.verify(userRepo).findByIdForUpdate(1L);
+        inOrder.verify(userRepo).findByIdForUpdate(2L);
     }
 
     @Test

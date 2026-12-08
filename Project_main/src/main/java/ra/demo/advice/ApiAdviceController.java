@@ -18,6 +18,7 @@ import ra.demo.exception.ConflictException;
 import ra.demo.exception.FileStorageException;
 import ra.demo.exception.ForbiddenException;
 import ra.demo.exception.ResourceNotFoundException;
+import ra.demo.exception.TooManyRequestsException;
 import ra.demo.model.dto.response.ErrorResponse;
 
 import java.time.LocalDateTime;
@@ -59,6 +60,11 @@ public class ApiAdviceController {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ErrorResponse> forbiddenBusiness(ForbiddenException e, HttpServletRequest r) {
         return error(HttpStatus.FORBIDDEN, e.getMessage(), r);
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> tooManyRequests(TooManyRequestsException e, HttpServletRequest r) {
+        return error(HttpStatus.TOO_MANY_REQUESTS, e.getMessage(), r);
     }
 
     @ExceptionHandler(FileStorageException.class)

@@ -30,7 +30,7 @@ const RecordsAdminPage: React.FC = () => {
         setTotalPages(pageData.totalPages || 1);
         setTotalElements(pageData.totalElements || pageData.content.length);
       }
-    } catch {} finally { setLoading(false); }
+    } catch { /* ignore */ } finally { setLoading(false); }
   }, [page, search, dateFrom, dateTo]);
 
   useEffect(() => { fetchData(); }, [fetchData]);

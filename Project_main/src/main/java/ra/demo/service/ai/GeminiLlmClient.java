@@ -1,0 +1,146 @@
+package ra.demo.service.ai;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.util.List;
+import java.util.Map;
+
+@Component
+@Slf4j
+public class GeminiLlmClient implements LlmClient {
+
+    private final RestClient restClient;
+    private final ObjectMapper objectMapper;
+    private final String apiKey;
+    private final String model;
+    private final int maxRetries;
+    private final long retryBackoffMs;
+
+    public GeminiLlmClient(
+            @Qualifier("geminiRestClient") RestClient restClient,
+            ObjectMapper objectMapper,
+            @Value("${gemini.api.key:}") String apiKey,
+            @Value("${gemini.api.model:gemini-3.8-flash}") String model,
+            @Value("${gemini.api.max-retries:2}") int maxRetries,
+            @Value("${gemini.api.retry-backoff-ms:400}") long retryBackoffMs
+    ) {
+        this.restClient = restClient;
+        this.objectMapper = objectMapper;
+        this.apiKey = apiKey != null ? apiKey.trim() : "";
+        this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-3.8-flash";
+        this.maxRetries = Math.max(0, maxRetries);
+        this.retryBackoffMs = Math.max(0L, retryBackoffMs);
+    }
+
+    @Override
+    public boolean isConfigured() {
+        return !apiKey.isBlank();
+    }
+
+    @Override
+    public String generateReply(String systemInstruction, String userPrompt) {
+        if (!isConfigured()) {
+            throw new LlmClientException("Gemini API key is not configured");
+        }
+
+        Map<String, Object> requestBody = Map.of(
+                "system_instruction", Map.of(
+                        "parts", List.of(Map.of("text", systemInstruction))
+                ),
+                "contents", List.of(
+                        Map.of(
+                                "role", "user",
+                                "parts", List.of(Map.of("text", userPrompt))
+                        )
+                )
+        );
+
+        int maxAttempts = maxRetries + 1;
+        LlmClientException lastException = null;
+
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                String rawResponse = restClient.post()
+                        .uri("/models/{model}:generateContent", model)
+                        .header("x-goog-api-key", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(requestBody)
+                        .retrieve()
+                        .body(String.class);
+
+                return extractText(rawResponse);
+            } catch (RestClientResponseException ex) {
+                int status = ex.getStatusCode().value();
+                boolean retryable = status == 429 || status >= 500;
+                log.warn("Gemini API returned HTTP {} for model={} (attempt {}/{})",
+                        status, model, attempt, maxAttempts);
+                lastException = new LlmClientException("Gemini API error HTTP " + status);
+                if (!retryable || attempt == maxAttempts) {
+                    throw lastException;
+                }
+            } catch (ResourceAccessException ex) {
+                log.warn("Gemini API network/timeout error for model={} (attempt {}/{}): {}",
+                        model, attempt, maxAttempts, ex.getClass().getSimpleName());
+                lastException = new LlmClientException("Gemini API timeout or network failure", ex);
+                if (attempt == maxAttempts) {
+                    throw lastException;
+                }
+            } catch (LlmClientException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                log.warn("Unexpected error while invoking Gemini API for model={}: {}",
+                        model, ex.getClass().getSimpleName());
+                throw new LlmClientException("Unexpected Gemini API failure", ex);
+            }
+
+            sleepBackoff(attempt);
+        }
+
+        throw lastException != null ? lastException : new LlmClientException("Gemini API request failed");
+    }
+
+    private String extractText(String rawResponse) {
+        if (rawResponse == null || rawResponse.isBlank()) {
+            throw new LlmClientException("Empty response from Gemini API");
+        }
+        try {
+            JsonNode root = objectMapper.readTree(rawResponse);
+            JsonNode candidates = root.path("candidates");
+            if (candidates.isArray() && !candidates.isEmpty()) {
+                JsonNode parts = candidates.get(0).path("content").path("parts");
+                if (parts.isArray() && !parts.isEmpty()) {
+                    String text = parts.get(0).path("text").asText("");
+                    if (!text.isBlank()) {
+                        return text;
+                    }
+                }
+            }
+            throw new LlmClientException("Invalid response structure from Gemini API");
+        } catch (LlmClientException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new LlmClientException("Failed to parse Gemini API response", ex);
+        }
+    }
+
+    private void sleepBackoff(int attempt) {
+        if (retryBackoffMs <= 0) {
+            return;
+        }
+        try {
+            Thread.sleep(retryBackoffMs * attempt);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new LlmClientException("Interrupted while retrying Gemini API request", ie);
+        }
+    }
+}

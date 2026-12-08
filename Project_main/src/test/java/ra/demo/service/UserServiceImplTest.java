@@ -84,4 +84,22 @@ class UserServiceImplTest {
         assertFalse(u.isActive());
         verify(repo).save(u);
     }
+
+    @Test
+    void resetPasswordByAdmin_shouldGenerateRandom12CharPasswordAndRequireChange() {
+        User u = User.builder().id(5L).username("patient1").email("p@h.com").fullName("P")
+                .password("old").role(RoleName.PATIENT).active(true).mustChangePassword(false).build();
+        when(repo.findById(5L)).thenReturn(Optional.of(u));
+        when(encoder.encode(anyString())).thenReturn("encoded-temp");
+
+        var res = service.resetPasswordByAdmin(5L);
+
+        assertNotNull(res.getTemporaryPassword());
+        assertEquals(12, res.getTemporaryPassword().length());
+        assertNotEquals("123456", res.getTemporaryPassword());
+        assertEquals("encoded-temp", u.getPassword());
+        assertTrue(u.isMustChangePassword());
+        verify(repo).save(u);
+        verify(refreshTokenRepository).deleteByUser(u);
+    }
 }

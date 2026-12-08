@@ -62,7 +62,7 @@ const AppointmentHistoryPage: React.FC = () => {
         setAppointments(pageData.content);
         setTotalPages(pageData.totalPages || 1);
       }
-    } catch {} finally { setLoading(false); }
+    } catch { /* ignore */ } finally { setLoading(false); }
   }, [page, activeTab]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
