@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: Project_main
+        working-directory: server
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,8 +41,8 @@ jobs:
         with:
           name: backend-test-report
           path: |
-            Project_main/build/reports/tests/test/
-            Project_main/build/test-results/test/
+            server/build/reports/tests/test/
+            server/build/test-results/test/
           retention-days: 14
 
   frontend:
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: Client
+        working-directory: client
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -60,7 +60,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: Client/package-lock.json
+          cache-dependency-path: client/package-lock.json
 
       - name: Install dependencies
         run: npm ci

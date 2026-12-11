@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,7 +47,7 @@ public class AiAssistantServiceImpl implements AiAssistantService {
     private static final String SYSTEM_INSTRUCTION =
             "Bạn là trợ lý tra cứu thông tin cho hệ thống Quản lý Bệnh viện MedCare+.\n"
                     + "Nguyên tắc bắt buộc:\n"
-                    + "1. CHỈ hỗ trợ tra cứu thông tin có sẵn trong dữ liệu hệ thống được cung cấp (lịch hẹn, hồ sơ bệnh án đã có, tồn kho thuốc, thống kê vận hành, quy trình sử dụng hệ thống).\n"
+                    + "1. CHỈ hỗ trợ tra cứu thông tin vận hành, lịch hẹn, tồn kho và hướng dẫn sử dụng hệ thống dựa trên dữ liệu tóm tắt đã ẩn danh được cung cấp.\n"
                     + "2. TUYỆT ĐỐI KHÔNG chẩn đoán bệnh, KHÔNG kê đơn thuốc, KHÔNG gợi ý thuốc mới hoặc liều lượng điều trị cụ thể.\n"
                     + "3. Nếu người dùng yêu cầu chẩn đoán hoặc gợi ý thuốc, hãy từ chối lịch sự và khuyên họ đặt lịch khám trực tiếp với bác sĩ.\n"
                     + "4. Nếu người dùng mô tả triệu chứng nguy hiểm hoặc cấp cứu (đau ngực, khó thở, ngất xỉu, chảy máu nhiều, sốt cao co giật, dấu hiệu đột quỵ...), hãy khuyên đến cơ sở y tế gần nhất hoặc gọi cấp cứu 115 ngay lập tức.\n"
@@ -54,15 +55,28 @@ public class AiAssistantServiceImpl implements AiAssistantService {
                     + "6. Không yêu cầu hoặc lặp lại thông tin định danh cá nhân (họ tên, số điện thoại, email, số CCCD).\n"
                     + "7. Trả lời ngắn gọn, rõ ràng bằng tiếng Việt, sử dụng markdown dễ đọc.";
 
-    private static final List<String> EMERGENCY_KEYWORDS = List.of(
-            "đau ngực", "tức ngực", "khó thở", "ngạt thở", "ngất", "bất tỉnh",
-            "cấp cứu", "chảy máu nhiều", "xuất huyết", "co giật", "đột quỵ", "tự tử"
-    );
+    // Unicode word-boundary patterns prevent false positives from naive substring matching
+    private static final List<Pattern> EMERGENCY_PATTERNS = compilePhrasePatterns(List.of(
+            "đau ngực", "tức ngực", "khó thở", "ngạt thở", "ngất xỉu", "bị ngất", "bất tỉnh",
+            "chảy máu nhiều", "xuất huyết nặng", "nôn ra máu", "ho ra máu", "co giật",
+            "đột quỵ", "liệt nửa người", "tự tử", "tự làm hại", "cần cấp cứu"
+    ));
 
-    private static final List<String> DIAGNOSIS_OR_PRESCRIPTION_KEYWORDS = List.of(
-            "uống thuốc gì", "mua thuốc gì", "kê thuốc", "kê đơn", "gợi ý đơn thuốc",
-            "chẩn đoán giúp", "bị bệnh gì", "là bệnh gì", "nên dùng thuốc nào", "tư vấn chẩn đoán"
-    );
+    private static final List<Pattern> DIAGNOSIS_OR_PRESCRIPTION_PATTERNS = compilePhrasePatterns(List.of(
+            "uống thuốc gì", "mua thuốc gì", "dùng thuốc gì", "nên dùng thuốc nào", "nên uống thuốc nào",
+            "thuốc nào trị", "thuốc gì chữa", "kê thuốc", "kê đơn", "gợi ý đơn thuốc", "gợi ý thuốc",
+            "cho tôi đơn thuốc", "chẩn đoán giúp", "chẩn đoán bệnh", "tôi bị bệnh gì", "bị bệnh gì",
+            "là bệnh gì", "tư vấn chẩn đoán", "liều dùng cho", "đau đầu uống gì", "sốt uống thuốc gì",
+            "phác đồ điều trị"
+    ));
+
+    private static final List<Pattern> DOCTOR_DIAGNOSIS_EXTRA_PATTERNS = compilePhrasePatterns(List.of(
+            "chẩn đoán", "điều trị bệnh"
+    ));
+
+    private static final List<Pattern> PATIENT_RECORD_LOOKUP_PATTERNS = compilePhrasePatterns(List.of(
+            "bệnh án", "hồ sơ", "kết quả khám", "đơn thuốc", "thuốc đã kê", "hướng dẫn uống thuốc"
+    ));
 
     private final LlmClient llmClient;
     private final AiRateLimiter aiRateLimiter;
@@ -79,22 +93,33 @@ public class AiAssistantServiceImpl implements AiAssistantService {
 
         aiRateLimiter.checkAndConsume(user.getId());
 
-        String safeMessage = message == null ? "" : message.trim();
+        String safeMessage = normalizeWhitespace(message);
         String normalizedQuery = safeMessage.toLowerCase();
 
-        // Hard safety guard for emergency symptoms before any LLM call
-        if (containsAny(normalizedQuery, EMERGENCY_KEYWORDS)) {
+        // 1. Hard pre-LLM safety guard: emergency symptoms (word-boundary matching)
+        if (matchesAny(normalizedQuery, EMERGENCY_PATTERNS)) {
             return buildEmergencyResponse();
         }
 
+        // 2. Hard pre-LLM safety guard: refuse diagnosis & medication recommendation unconditionally
+        if (isDiagnosisOrPrescriptionRequest(normalizedQuery, user.getRole())) {
+            return ensureDisclaimer(buildMedicalRefusalResponse(user.getRole()));
+        }
+
+        // 3. Privacy guard: patient medical record & prescription lookups stay 100% local (zero PHI sent to LLM)
+        if (user.getRole() == RoleName.PATIENT && matchesAny(normalizedQuery, PATIENT_RECORD_LOOKUP_PATTERNS)) {
+            return ensureDisclaimer(handlePatientChat(normalizedQuery, user));
+        }
+
+        // 4. Call external LLM with strictly anonymized, PHI-free metadata
         if (llmClient.isConfigured()) {
             try {
                 String anonymizedPrompt = buildAnonymizedPrompt(safeMessage, user);
                 String llmReply = llmClient.generateReply(SYSTEM_INSTRUCTION, anonymizedPrompt);
                 return ensureDisclaimer(llmReply);
             } catch (Exception ex) {
-                log.warn("LLM call failed for userId={} (role={}), falling back to rule-based assistant: {}",
-                        user.getId(), user.getRole(), ex.getClass().getSimpleName());
+                log.warn("LLM call failed (reason={}) for userId={} (role={}), falling back to local rule-based assistant",
+                        ex.getMessage(), user.getId(), user.getRole());
             }
         }
 
@@ -110,7 +135,8 @@ public class AiAssistantServiceImpl implements AiAssistantService {
     }
 
     /**
-     * Builds an anonymized prompt with ZERO PII (no fullName, username, email, phone, or user IDs).
+     * Builds an anonymized prompt containing ZERO PII and ZERO free-text clinical PHI
+     * (no fullName, username, email, phone, user IDs, free-text diagnosis, symptom notes, or patient drugs).
      */
     private String buildAnonymizedPrompt(String query, User user) {
         StringBuilder context = new StringBuilder();
@@ -156,7 +182,7 @@ public class AiAssistantServiceImpl implements AiAssistantService {
                 int idx = 1;
                 for (Appointment a : todayAppts) {
                     if (idx > MAX_CONTEXT_ITEMS) break;
-                    apptsContext.append(String.format("- %s: Bệnh nhân #%d, trạng thái: %s\n",
+                    apptsContext.append(String.format("- %s: Lịch khám #%d, trạng thái: %s\n",
                             a.getAppointmentTime().format(TIME_FMT), idx++, a.getStatus()));
                 }
             }
@@ -168,7 +194,7 @@ public class AiAssistantServiceImpl implements AiAssistantService {
                     .collect(Collectors.joining("\n"));
 
             context.append("Vai trò người đang hỏi: Bác sĩ.\n\n");
-            context.append("Dữ liệu hệ thống đã ẩn danh (không chứa tên bệnh nhân hay tên bác sĩ):\n");
+            context.append("Dữ liệu hệ thống đã ẩn danh (không chứa họ tên, triệu chứng hay ghi chú lâm sàng):\n");
             context.append("- Tổng quan lịch hẹn: Chờ duyệt=").append(pendingCount)
                     .append(", Đã duyệt=").append(approvedCount)
                     .append(", Hoàn thành=").append(completedCount).append("\n");
@@ -191,32 +217,26 @@ public class AiAssistantServiceImpl implements AiAssistantService {
                 }
             }
 
-            StringBuilder recordsContext = new StringBuilder();
+            StringBuilder recordDatesContext = new StringBuilder();
             if (patientRecords.isEmpty()) {
-                recordsContext.append("Chưa có hồ sơ bệnh án nào.");
+                recordDatesContext.append("Chưa có hồ sơ bệnh án nào.");
             } else {
                 int idx = 1;
                 for (MedicalRecord r : patientRecords) {
                     if (idx > MAX_CONTEXT_ITEMS) break;
-                    String meds = (r.getPrescribedMedicines() == null || r.getPrescribedMedicines().isEmpty())
-                            ? "Không có thuốc kê trong hồ sơ"
-                            : r.getPrescribedMedicines().stream()
-                            .map(pm -> pm.getMedicine().getName() + " (" + pm.getQuantity() + " " + pm.getMedicine().getUnit()
-                                    + (pm.getInstruction() != null && !pm.getInstruction().isBlank() ? " - " + pm.getInstruction() : "") + ")")
-                            .collect(Collectors.joining(", "));
-                    recordsContext.append(String.format("- Hồ sơ #%d (Ngày %s): Ghi nhận từ bác sĩ: '%s'. Thuốc đã được bác sĩ kê: %s\n",
+                    recordDatesContext.append(String.format("- Hồ sơ #%d: tạo ngày %s (chi tiết nội dung chỉ xem trực tiếp trong mục Hồ sơ bệnh án)\n",
                             idx++,
-                            r.getCreatedAt() != null ? r.getCreatedAt().format(DATE_FMT) : "N/A",
-                            r.getDiagnosis() != null ? r.getDiagnosis() : "Chưa cập nhật",
-                            meds));
+                            r.getCreatedAt() != null ? r.getCreatedAt().format(DATE_FMT) : "N/A"));
                 }
             }
 
             context.append("Vai trò người đang hỏi: Bệnh nhân.\n\n");
-            context.append("Dữ liệu tra cứu đã ẩn danh (chỉ phục vụ tra cứu, không chẩn đoán hay kê đơn mới):\n");
+            context.append("Dữ liệu siêu dữ liệu đã ẩn danh (KHÔNG gửi họ tên, chẩn đoán tự do hay tên thuốc của bệnh nhân ra bên ngoài):\n");
             context.append("- Số lượng bác sĩ đang hoạt động trong hệ thống: ").append(activeDoctorsCount).append("\n");
-            context.append("- Lịch sử lịch hẹn:\n").append(apptsContext).append("\n");
-            context.append("- Hồ sơ bệnh án đã được bác sĩ ghi nhận:\n").append(recordsContext).append("\n\n");
+            context.append("- Tổng số lịch hẹn: ").append(patientAppts.size()).append("\n");
+            context.append("- Danh sách ngày giờ & trạng thái lịch hẹn:\n").append(apptsContext).append("\n");
+            context.append("- Tổng số hồ sơ bệnh án: ").append(patientRecords.size()).append("\n");
+            context.append("- Mốc thời gian hồ sơ bệnh án:\n").append(recordDatesContext).append("\n\n");
         }
 
         context.append("Câu hỏi của người dùng:\n").append(query);
@@ -288,13 +308,6 @@ public class AiAssistantServiceImpl implements AiAssistantService {
         StringBuilder sb = new StringBuilder();
         sb.append("### 🩺 Trợ lý Tra cứu Dành cho Bác sĩ\n\n");
 
-        if (containsAny(query, DIAGNOSIS_OR_PRESCRIPTION_KEYWORDS)
-                || query.contains("chẩn đoán") || query.contains("bệnh lý")) {
-            sb.append("Trợ lý AI **không** hỗ trợ chẩn đoán bệnh hay gợi ý đơn thuốc điều trị.\n\n");
-            sb.append("Tôi chỉ hỗ trợ tra cứu thông tin trong hệ thống như **lịch hẹn hôm nay**, **danh sách bệnh nhân đã tiếp nhận**, và **tồn kho thuốc khả dụng**.");
-            return sb.toString();
-        }
-
         if (query.contains("lịch khám") || query.contains("lịch hẹn") || query.contains("hôm nay") || query.contains("lịch trực")) {
             LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
             LocalDateTime endOfDay = startOfDay.plusDays(1).minusNanos(1);
@@ -358,12 +371,6 @@ public class AiAssistantServiceImpl implements AiAssistantService {
         StringBuilder sb = new StringBuilder();
         sb.append("### 🏥 Trợ lý Tra cứu Bệnh viện MedCare+\n\n");
 
-        if (containsAny(query, DIAGNOSIS_OR_PRESCRIPTION_KEYWORDS)) {
-            sb.append("Tôi **không thể** chẩn đoán bệnh hoặc gợi ý thuốc điều trị thay cho bác sĩ.\n\n");
-            sb.append("Bạn vui lòng vào mục **Đặt lịch khám** để đặt lịch trực tiếp với bác sĩ chuyên khoa hoặc đến cơ sở y tế để được thăm khám an toàn.");
-            return sb.toString();
-        }
-
         if (query.contains("lịch hẹn") || query.contains("lịch khám") || query.contains("đặt lịch") || query.contains("lịch sử khám")) {
             List<Appointment> myAppts = appointmentRepo.findByPatientIdOrderByAppointmentTimeDesc(patient.getId());
             if (myAppts.isEmpty()) {
@@ -386,7 +393,7 @@ public class AiAssistantServiceImpl implements AiAssistantService {
                 sb.append("Bạn chưa có hồ sơ bệnh án nào trên hệ thống.\n\n");
                 sb.append("Hồ sơ bệnh án sẽ hiển thị sau khi bác sĩ hoàn tất buổi khám và cập nhật kết quả.");
             } else {
-                sb.append("Tóm tắt hồ sơ bệnh án đã được bác sĩ ghi nhận:\n\n");
+                sb.append("Tóm tắt hồ sơ bệnh án đã được bác sĩ ghi nhận (tra cứu trực tiếp nội bộ, không gửi ra dịch vụ AI bên ngoài):\n\n");
                 for (MedicalRecord r : myRecords) {
                     sb.append("* **Ngày khám**: ").append(r.getCreatedAt() != null ? r.getCreatedAt().format(DATE_FMT) : "N/A").append("\n");
                     sb.append("  * **Bác sĩ phụ trách**: ").append(r.getDoctor().getFullName()).append("\n");
@@ -411,7 +418,7 @@ public class AiAssistantServiceImpl implements AiAssistantService {
                 } else {
                     sb.append("Thông tin đơn thuốc đã được bác sĩ kê trong hồ sơ ngày ")
                             .append(latest.getCreatedAt() != null ? latest.getCreatedAt().format(DATE_FMT) : "N/A")
-                            .append(":\n\n");
+                            .append(" (tra cứu trực tiếp nội bộ):\n\n");
                     for (PrescribedMedicine pm : latest.getPrescribedMedicines()) {
                         sb.append("* 💊 **").append(pm.getMedicine().getName()).append("** (Số lượng: ")
                                 .append(pm.getQuantity()).append(" ").append(pm.getMedicine().getUnit()).append(")\n");
@@ -444,6 +451,24 @@ public class AiAssistantServiceImpl implements AiAssistantService {
         return sb.toString();
     }
 
+    private boolean isDiagnosisOrPrescriptionRequest(String normalizedQuery, RoleName role) {
+        if (matchesAny(normalizedQuery, DIAGNOSIS_OR_PRESCRIPTION_PATTERNS)) {
+            return true;
+        }
+        return role == RoleName.DOCTOR && matchesAny(normalizedQuery, DOCTOR_DIAGNOSIS_EXTRA_PATTERNS);
+    }
+
+    private String buildMedicalRefusalResponse(RoleName role) {
+        if (role == RoleName.DOCTOR) {
+            return "### 🩺 Trợ lý Tra cứu Dành cho Bác sĩ\n\n"
+                    + "Trợ lý AI **không** hỗ trợ chẩn đoán bệnh, đề xuất phác đồ hay gợi ý đơn thuốc điều trị.\n\n"
+                    + "Tôi chỉ hỗ trợ tra cứu thông tin trong hệ thống như **lịch hẹn hôm nay**, **danh sách bệnh nhân đã tiếp nhận**, và **tồn kho thuốc khả dụng**.";
+        }
+        return "### 🏥 Trợ lý Tra cứu Bệnh viện MedCare+\n\n"
+                + "Tôi **không thể** chẩn đoán bệnh hoặc gợi ý thuốc điều trị thay cho bác sĩ.\n\n"
+                + "Bạn vui lòng vào mục **Đặt lịch khám** để đặt lịch trực tiếp với bác sĩ chuyên khoa hoặc đến cơ sở y tế để được thăm khám an toàn.";
+    }
+
     private String buildEmergencyResponse() {
         return "### 🚨 Cảnh báo tình huống khẩn cấp\n\n"
                 + "Bạn vừa mô tả dấu hiệu có thể nguy hiểm đến tính mạng. Trợ lý AI **không thể** xử lý cấp cứu hoặc thay thế bác sĩ.\n\n"
@@ -463,12 +488,26 @@ public class AiAssistantServiceImpl implements AiAssistantService {
         return text + DISCLAIMER_FOOTER;
     }
 
-    private boolean containsAny(String text, List<String> keywords) {
-        for (String kw : keywords) {
-            if (text.contains(kw)) {
+    private static List<Pattern> compilePhrasePatterns(List<String> phrases) {
+        return phrases.stream()
+                .map(p -> Pattern.compile("(?<!\\p{L})" + Pattern.quote(p) + "(?!\\p{L})",
+                        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE))
+                .toList();
+    }
+
+    private static boolean matchesAny(String text, List<Pattern> patterns) {
+        for (Pattern pattern : patterns) {
+            if (pattern.matcher(text).find()) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static String normalizeWhitespace(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input.trim().replaceAll("\\s+", " ");
     }
 }

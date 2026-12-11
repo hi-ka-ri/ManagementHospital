@@ -39,7 +39,7 @@ services:
   backend:
     image: ${BACKEND_IMAGE:-hospital-backend:local}
     build:
-      context: ./Project_main
+      context: ./server
       dockerfile: Dockerfile
     container_name: hospital-backend
     restart: unless-stopped
@@ -83,6 +83,7 @@ services:
       GEMINI_MAX_RETRIES: ${GEMINI_MAX_RETRIES:-2}
       AI_RATE_LIMIT_MAX_REQUESTS: ${AI_RATE_LIMIT_MAX_REQUESTS:-20}
       AI_RATE_LIMIT_WINDOW_SECONDS: ${AI_RATE_LIMIT_WINDOW_SECONDS:-3600}
+      AI_RATE_LIMIT_FAIL_CLOSED: ${AI_RATE_LIMIT_FAIL_CLOSED:-false}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hospital.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -99,7 +100,7 @@ services:
   client:
     image: ${CLIENT_IMAGE:-hospital-client:local}
     build:
-      context: ./Client
+      context: ./client
       dockerfile: Dockerfile
     container_name: hospital-client
     restart: unless-stopped

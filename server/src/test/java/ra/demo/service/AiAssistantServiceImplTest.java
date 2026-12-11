@@ -9,6 +9,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ra.demo.exception.TooManyRequestsException;
 import ra.demo.model.entity.Appointment;
 import ra.demo.model.entity.MedicalRecord;
+import ra.demo.model.entity.Medicine;
+import ra.demo.model.entity.PrescribedMedicine;
 import ra.demo.model.entity.User;
 import ra.demo.model.enums.AppointmentStatus;
 import ra.demo.model.enums.RoleName;
@@ -44,7 +46,7 @@ class AiAssistantServiceImplTest {
     @InjectMocks AiAssistantServiceImpl service;
 
     @Test
-    void chat_shouldAnonymizePiiAndReturnLlmReplyWithDisclaimer_whenLlmSucceeds() {
+    void chat_shouldNeverSendPiiOrMedicalRecordFreeTextToLlm_whenLlmSucceeds() {
         User patient = User.builder()
                 .id(10L).username("patient_secret").email("secret@gmail.com")
                 .fullName("Nguyễn Thị Bí Mật").phone("0988777666")
@@ -56,11 +58,14 @@ class AiAssistantServiceImplTest {
                 .id(1L).patient(patient).doctor(doctor)
                 .appointmentTime(LocalDateTime.of(2026, 12, 10, 9, 0))
                 .status(AppointmentStatus.APPROVED)
-                .symptomDescription("Khám định kỳ").build();
+                .symptomDescription("Triệu chứng riêng tư có SĐT 0912345678").build();
+        Medicine med = Medicine.builder().id(5L).name("Klacid 500mg").unit("Viên").quantity(100).price(15000).build();
         MedicalRecord record = MedicalRecord.builder()
                 .id(2L).appointment(appt).patient(patient).doctor(doctor)
-                .diagnosis("Khám tổng quát bình thường")
+                .diagnosis("Chẩn đoán riêng tư bệnh nhân CCCD 001099001122")
                 .createdAt(LocalDateTime.of(2026, 12, 1, 10, 0)).build();
+        record.getPrescribedMedicines().add(PrescribedMedicine.builder()
+                .medicalRecord(record).medicine(med).quantity(14).instruction("Ghi chú bác sĩ cho anh Hùng").build());
 
         when(userRepo.findByUsername("patient_secret")).thenReturn(Optional.of(patient));
         when(llmClient.isConfigured()).thenReturn(true);
@@ -81,22 +86,65 @@ class AiAssistantServiceImplTest {
         String sysInstruction = sysCaptor.getValue();
         String sentPrompt = promptCaptor.getValue();
 
-        // System instruction enforces safety rules
         assertTrue(sysInstruction.contains("chỉ mang tính tham khảo"));
         assertTrue(sysInstruction.contains("115"));
         assertTrue(sysInstruction.contains("KHÔNG chẩn đoán"));
 
-        // Zero PII leaked to external LLM
+        // Zero PII AND zero free-text clinical notes / patient drugs leaked to external LLM
         assertFalse(sentPrompt.contains("Nguyễn Thị Bí Mật"));
         assertFalse(sentPrompt.contains("patient_secret"));
         assertFalse(sentPrompt.contains("secret@gmail.com"));
         assertFalse(sentPrompt.contains("0988777666"));
         assertFalse(sentPrompt.contains("BS Trần Hoàng Nam"));
+        assertFalse(sentPrompt.contains("001099001122"));
+        assertFalse(sentPrompt.contains("Chẩn đoán riêng tư"));
+        assertFalse(sentPrompt.contains("Klacid 500mg"));
+        assertFalse(sentPrompt.contains("anh Hùng"));
+        assertFalse(sentPrompt.contains("0912345678"));
 
-        // Response includes disclaimer
         assertTrue(reply.contains("10/12/2026"));
         assertTrue(reply.toLowerCase().contains("chỉ mang tính tham khảo"));
         assertTrue(reply.contains("115"));
+    }
+
+    @Test
+    void chat_shouldServePatientMedicalRecordsLocallyWithoutCallingLlm() {
+        User patient = User.builder()
+                .id(10L).username("patient1").email("p1@gmail.com")
+                .fullName("Nguyễn Văn A").role(RoleName.PATIENT).active(true).build();
+        User doctor = User.builder()
+                .id(20L).username("doctor1").email("d1@hospital.com")
+                .fullName("BS Phạm Thùy Linh").role(RoleName.DOCTOR).active(true).build();
+        MedicalRecord record = MedicalRecord.builder()
+                .id(2L).patient(patient).doctor(doctor)
+                .diagnosis("Viêm họng nhẹ")
+                .createdAt(LocalDateTime.of(2026, 12, 1, 10, 0)).build();
+
+        when(userRepo.findByUsername("patient1")).thenReturn(Optional.of(patient));
+        when(medicalRecordRepo.findByPatientIdOrderByCreatedAtDesc(10L)).thenReturn(List.of(record));
+
+        String reply = service.chat("Xem bệnh án của tôi", "patient1");
+
+        verifyNoInteractions(llmClient);
+        assertTrue(reply.contains("Viêm họng nhẹ"));
+        assertTrue(reply.contains("BS Phạm Thùy Linh"));
+        assertTrue(reply.toLowerCase().contains("chỉ mang tính tham khảo"));
+    }
+
+    @Test
+    void chat_shouldRefuseDiagnosisAndPrescriptionBeforeCallingLlm_evenWhenLlmConfigured() {
+        User patient = User.builder()
+                .id(11L).username("patient1").email("p1@gmail.com")
+                .fullName("Bệnh nhân 1").role(RoleName.PATIENT).active(true).build();
+
+        when(userRepo.findByUsername("patient1")).thenReturn(Optional.of(patient));
+
+        String reply = service.chat("Tôi bị ho sốt thì nên uống thuốc gì?", "patient1");
+
+        verifyNoInteractions(llmClient);
+        assertTrue(reply.contains("không thể"));
+        assertTrue(reply.toLowerCase().contains("đặt lịch khám"));
+        assertTrue(reply.toLowerCase().contains("chỉ mang tính tham khảo"));
     }
 
     @Test
@@ -119,7 +167,7 @@ class AiAssistantServiceImplTest {
         String reply = service.chat("Cho tôi xem danh sách bác sĩ", "patient1");
 
         assertTrue(reply.contains("BS Phạm Thùy Linh"));
-        assertFalse(reply.contains("BS Nguyễn Văn An")); // no hardcoded doctors
+        assertFalse(reply.contains("BS Nguyễn Văn An"));
         assertTrue(reply.toLowerCase().contains("chỉ mang tính tham khảo"));
     }
 
@@ -153,16 +201,31 @@ class AiAssistantServiceImplTest {
     }
 
     @Test
-    void chat_shouldRefuseDiagnosisOrPrescriptionInRuleBasedMode() {
+    void chat_shouldNotFalsePositiveEmergencyOnSubstringLikeNgatNgay() {
+        User patient = User.builder()
+                .id(14L).username("patient4").email("p4@gmail.com")
+                .fullName("Bệnh nhân 4").role(RoleName.PATIENT).active(true).build();
+
+        when(userRepo.findByUsername("patient4")).thenReturn(Optional.of(patient));
+        when(llmClient.isConfigured()).thenReturn(false);
+
+        String reply = service.chat("Phòng khám đẹp ngất ngây luôn, cho tôi hỏi cách đặt lịch", "patient4");
+
+        assertFalse(reply.contains("Cảnh báo tình huống khẩn cấp"));
+        assertTrue(reply.toLowerCase().contains("chỉ mang tính tham khảo"));
+    }
+
+    @Test
+    void chat_shouldRefuseDoctorDiagnosisBeforeCallingLlm() {
         User doctor = User.builder()
                 .id(22L).username("doctor1").email("d1@hospital.com")
                 .fullName("BS Một").role(RoleName.DOCTOR).active(true).build();
 
         when(userRepo.findByUsername("doctor1")).thenReturn(Optional.of(doctor));
-        when(llmClient.isConfigured()).thenReturn(false);
 
         String reply = service.chat("Gợi ý đơn thuốc chẩn đoán viêm phế quản", "doctor1");
 
+        verifyNoInteractions(llmClient);
         assertTrue(reply.contains("không"));
         assertFalse(reply.contains("Klacid"));
         assertFalse(reply.contains("Augmentin"));

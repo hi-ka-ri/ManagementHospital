@@ -57,8 +57,8 @@ jobs:
       - name: Build and push backend image
         uses: docker/build-push-action@v6
         with:
-          context: ./Project_main
-          file: ./Project_main/Dockerfile
+          context: ./server
+          file: ./server/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ steps.meta.outputs.repo_lower }}-backend:${{ steps.meta.outputs.sha_tag }}
@@ -69,8 +69,8 @@ jobs:
       - name: Build and push client image
         uses: docker/build-push-action@v6
         with:
-          context: ./Client
-          file: ./Client/Dockerfile
+          context: ./client
+          file: ./client/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ steps.meta.outputs.repo_lower }}-client:${{ steps.meta.outputs.sha_tag }}

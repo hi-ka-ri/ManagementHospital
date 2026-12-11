@@ -88,6 +88,17 @@ class GeminiLlmClientTest {
     }
 
     @Test
+    void generateReply_shouldNotRetryOnNotFound404AndReportHttp404() {
+        mockServer.expect(times(1), requestTo("https://mock.gemini.local/v1beta/models/gemini-3.8-flash:generateContent"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        LlmClientException ex = assertThrows(LlmClientException.class,
+                () -> client.generateReply("system rule", "user query"));
+        assertTrue(ex.getMessage().contains("404"));
+        mockServer.verify();
+    }
+
+    @Test
     void generateReply_shouldFailAfterExhaustingRetriesOn503() {
         mockServer.expect(times(3), requestTo("https://mock.gemini.local/v1beta/models/gemini-3.8-flash:generateContent"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));

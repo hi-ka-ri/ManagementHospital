@@ -39,6 +39,9 @@ public class GeminiLlmClient implements LlmClient {
         this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-3.8-flash";
         this.maxRetries = Math.max(0, maxRetries);
         this.retryBackoffMs = Math.max(0L, retryBackoffMs);
+        if (!this.apiKey.isBlank()) {
+            log.info("GeminiLlmClient initialized with model={}", this.model);
+        }
     }
 
     @Override
@@ -81,8 +84,16 @@ public class GeminiLlmClient implements LlmClient {
             } catch (RestClientResponseException ex) {
                 int status = ex.getStatusCode().value();
                 boolean retryable = status == 429 || status >= 500;
-                log.warn("Gemini API returned HTTP {} for model={} (attempt {}/{})",
-                        status, model, attempt, maxAttempts);
+                if (status == 404) {
+                    log.error("Gemini model '{}' returned HTTP 404 (model not found or unavailable for this API key). "
+                            + "Verify available models with your API key and update GEMINI_MODEL.", model);
+                } else if (status == 401 || status == 403) {
+                    log.error("Gemini API rejected credentials with HTTP {} for model={}. Check GEMINI_API_KEY permissions.",
+                            status, model);
+                } else {
+                    log.warn("Gemini API returned HTTP {} for model={} (attempt {}/{})",
+                            status, model, attempt, maxAttempts);
+                }
                 lastException = new LlmClientException("Gemini API error HTTP " + status);
                 if (!retryable || attempt == maxAttempts) {
                     throw lastException;

@@ -11,7 +11,7 @@ Hệ thống quản lý bệnh viện full-stack gồm **Spring Boot 3.5 (Java 2
 | **ADMIN** | Dashboard thống kê tổng quan, quản lý người dùng (khóa/mở khóa, đặt lại mật khẩu tạm ngẫu nhiên 12 ký tự buộc đổi khi đăng nhập), quản lý lịch khám, kho thuốc, hồ sơ bệnh án, kiểm duyệt đánh giá, xem Audit Log |
 | **DOCTOR** | Dashboard lịch hẹn, duyệt/từ chối/hoàn thành lịch khám, lập & cập nhật hồ sơ bệnh án (upload file PDF/ảnh lên Cloudinary, tự động trừ/hoàn tồn kho thuốc), quản lý bệnh nhân, xem đánh giá |
 | **PATIENT** | Tìm kiếm bác sĩ & xem đánh giá công khai, đặt lịch khám (chống trùng giờ cả bác sĩ lẫn bệnh nhân), hủy lịch, xem hồ sơ bệnh án & đơn thuốc, gửi đánh giá sau khi khám hoàn tất, cập nhật hồ sơ & đổi mật khẩu |
-| **AI Assistant** | Trợ lý tra cứu theo vai trò (Gemini API cấu hình qua `GEMINI_MODEL`, mặc định `gemini-3.8-flash`), ẩn danh hoàn toàn PII trước khi gửi LLM, không chẩn đoán/kê đơn, cảnh báo cấp cứu 115, giới hạn tần suất bằng Redis (`429 Too Many Requests`), dự phòng rule-based khi mất kết nối LLM |
+| **AI Assistant** | Trợ lý tra cứu theo vai trò (Gemini API cấu hình qua `GEMINI_MODEL`, mặc định `gemini-3.8-flash`), **không gửi PII lẫn chẩn đoán/đơn thuốc tự do của bệnh nhân sang LLM** (tra cứu bệnh án/đơn thuốc xử lý 100% nội bộ từ DB), chặn chẩn đoán/kê đơn & cấp cứu 115 bằng regex ranh giới từ trước khi gọi LLM, giới hạn tần suất bằng Redis (`429`) có bộ đếm dự phòng nội bộ / fail-closed khi Redis lỗi |
 
 ---
 
@@ -113,11 +113,11 @@ sequenceDiagram
 ## 🚀 Cách chạy trên máy cục bộ (Profile `dev`)
 
 ### Yêu cầu
-- Java 21, Node.js 22+, MySQL 8+, Redis 7+ (có thể dùng `docker compose -f Project_main/docker-compose.redis.yml up -d`).
+- Java 21, Node.js 22+, MySQL 8+, Redis 7+ (có thể dùng `docker compose -f server/docker-compose.redis.yml up -d`).
 
-### 1. Chạy Backend (`Project_main/`)
+### 1. Chạy Backend (`server/`)
 ```bash
-cd Project_main
+cd server
 cp .env.example .env
 # Điền DB_PASSWORD, JWT_SECRET (>= 32 ký tự), và (tùy chọn) MAIL_*, CLOUDINARY_*, GEMINI_API_KEY
 ```
@@ -137,9 +137,9 @@ Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - Healthcheck: `http://localhost:8080/actuator/health`
 
-### 2. Chạy Frontend (`Client/`)
+### 2. Chạy Frontend (`client/`)
 ```bash
-cd Client
+cd client
 cp .env.example .env
 npm ci
 npm run dev
@@ -149,10 +149,10 @@ npm run dev
 ### 3. Chạy kiểm thử & build
 ```bash
 # Backend
-cd Project_main && ./gradlew build
+cd server && ./gradlew build
 
 # Frontend
-cd Client && npm run lint && npm run build
+cd client && npm run lint && npm run build
 ```
 
 ---
@@ -176,13 +176,13 @@ curl http://localhost:8080/actuator/health
 - Ứng dụng web (Nginx + SPA + proxy `/api`): `http://localhost`
 - Backend API: `http://localhost:8080`
 - Dữ liệu MySQL & Redis được lưu bền vững trong volume `mysql_data` và `redis_data`. Khi chạy `docker compose restart` hoặc `docker compose down && docker compose up -d`, toàn bộ dữ liệu vẫn được giữ nguyên.
-- Ở profile `prod`, Flyway tự động chạy migration [V1__init_schema.sql](Project_main/src/main/resources/db/migration/V1__init_schema.sql) với `ddl-auto=validate`, và `AdminBootstrapInitializer` tự tạo tài khoản ADMIN đầu tiên từ `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` nếu chưa có ADMIN nào.
+- Ở profile `prod`, Flyway tự động chạy migration [V1__init_schema.sql](server/src/main/resources/db/migration/V1__init_schema.sql) với `ddl-auto=validate`, và `AdminBootstrapInitializer` tự tạo tài khoản ADMIN đầu tiên từ `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` nếu chưa có ADMIN nào.
 
 ---
 
 ## 🔑 Biến môi trường
 
-Tham khảo file mẫu [.env.example](.env.example) ở thư mục gốc (và [Project_main/.env.example](Project_main/.env.example), [Client/.env.example](Client/.env.example)). **Tuyệt đối không commit file `.env` thật.**
+Tham khảo file mẫu [.env.example](.env.example) ở thư mục gốc (và [server/.env.example](server/.env.example), [client/.env.example](client/.env.example)). **Tuyệt đối không commit file `.env` thật.**
 
 | Biến môi trường | Bắt buộc (prod) | Mặc định | Mô tả |
 |---|---|---|---|
@@ -201,8 +201,8 @@ Tham khảo file mẫu [.env.example](.env.example) ở thư mục gốc (và [P
 | `FRONTEND_URL` | Có | `http://localhost` | URL frontend dùng trong link email đặt lại mật khẩu |
 | `CORS_ALLOWED_ORIGINS` | Có | `http://localhost,http://localhost:5173` | Danh sách origin được phép gọi API (phân cách bằng dấu phẩy) |
 | `GEMINI_API_KEY` | Tùy chọn | rỗng | Khóa API Google Gemini (bỏ trống sẽ chạy rule-based) |
-| `GEMINI_MODEL` | Không | `gemini-3.8-flash` | Tên model Gemini API |
-| `AI_RATE_LIMIT_MAX_REQUESTS` / `AI_RATE_LIMIT_WINDOW_SECONDS` | Không | `20` / `3600` | Giới hạn số lượt gọi AI / người dùng / cửa sổ thời gian |
+| `GEMINI_MODEL` | Không | `gemini-3.8-flash` | Tên model Gemini API (kiểm tra danh sách model khả dụng theo API key của bạn bằng `curl -s -H "x-goog-api-key: $GEMINI_API_KEY" https://generativelanguage.googleapis.com/v1beta/models`) |
+| `AI_RATE_LIMIT_MAX_REQUESTS` / `AI_RATE_LIMIT_WINDOW_SECONDS` / `AI_RATE_LIMIT_FAIL_CLOSED` | Không | `20` / `3600` / `false` | Giới hạn lượt gọi AI/user; khi Redis gián đoạn `false` dùng bộ đếm nội bộ cùng ngưỡng (không bao giờ mở vô hạn), `true` từ chối ngay |
 | `SWAGGER_ENABLED` | Không | `false` (prod) | Bật/tắt Swagger UI trên môi trường production |
 | `BACKEND_IMAGE` / `CLIENT_IMAGE` | Khi chạy CD | local | Đường dẫn image trên GHCR (CD tự truyền theo commit SHA) |
 
@@ -315,5 +315,5 @@ Tham khảo file mẫu [.env.example](.env.example) ở thư mục gốc (và [P
 ## 📚 Tài liệu API
 
 - **Swagger UI** (khi `SWAGGER_ENABLED=true` hoặc profile `dev`): `http://localhost:8080/swagger-ui.html`
-- **Postman Collection**: [Project_main/HospitalManagementAPI.postman_collection.json](Project_main/HospitalManagementAPI.postman_collection.json)
-- **Chi tiết Backend**: [Project_main/README.md](Project_main/README.md)
+- **Postman Collection**: [server/HospitalManagementAPI.postman_collection.json](server/HospitalManagementAPI.postman_collection.json)
+- **Chi tiết Backend**: [server/README.md](server/README.md)

@@ -11,7 +11,8 @@ Thumbs.db
 *.swp
 
 # Build artifacts
-Project_main/build/
-Project_main/.gradle/
-Client/node_modules/
-Client/dist/
+server/build/
+server/.gradle/
+server/bin/
+client/node_modules/
+client/dist/
