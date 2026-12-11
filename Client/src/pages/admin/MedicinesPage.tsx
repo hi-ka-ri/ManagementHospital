@@ -77,10 +77,10 @@ const MedicinesPage: React.FC = () => {
     if (!form.unit.trim()) {
       nextErrors.unit = 'Đơn vị tính không được để trống';
     }
-    if (form.quantity < 0) {
+    if (Number.isNaN(form.quantity) || form.quantity < 0) {
       nextErrors.quantity = 'Số lượng tồn kho không được âm';
     }
-    if (form.price <= 0) {
+    if (Number.isNaN(form.price) || form.price <= 0) {
       nextErrors.price = 'Đơn giá thuốc phải lớn hơn 0';
     }
     setErrors(nextErrors);
@@ -262,7 +262,7 @@ const MedicinesPage: React.FC = () => {
 
       {/* Add / Edit Modal */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editMed ? 'Sửa thông tin thuốc' : 'Thêm thuốc mới vào kho'}>
-        <form onSubmit={handleSave} className="space-y-4" id="medicine-form">
+        <form onSubmit={handleSave} className="space-y-4" id="medicine-form" noValidate>
           <div>
             <label className="block text-[13px] font-medium text-gray-700 mb-1.5">Tên thuốc <span className="text-red-500">*</span></label>
             <input

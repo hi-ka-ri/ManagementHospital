@@ -335,7 +335,7 @@ const AiChatWidget: React.FC = () => {
           </div>
 
           {/* Input form */}
-          <form onSubmit={handleSend} className="p-3 border-t border-gray-100 bg-white flex items-center gap-2">
+          <form onSubmit={handleSend} className="p-3 border-t border-gray-100 bg-white flex items-center gap-2" noValidate>
             <input
               id="ai-widget-input"
               className="flex-1 px-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-800 placeholder:text-gray-400 outline-none focus:border-blue-500 transition-colors disabled:bg-gray-50"

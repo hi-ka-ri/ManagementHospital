@@ -29,10 +29,13 @@ const RegisterPage: React.FC = () => {
     const e: Record<string,string> = {};
     if (!form.fullName.trim()) e.fullName = 'Vui lòng nhập họ tên';
     if (!form.username.trim()) e.username = 'Vui lòng nhập tên đăng nhập';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Email không hợp lệ';
+    if (!form.email.trim()) e.email = 'Vui lòng nhập email';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Email không hợp lệ';
     if (!form.phone.trim()) e.phone = 'Vui lòng nhập số điện thoại';
-    if (form.password.length < 6) e.password = 'Mật khẩu tối thiểu 6 ký tự';
-    if (form.password !== form.confirmPassword) e.confirmPassword = 'Mật khẩu không khớp';
+    if (!form.password) e.password = 'Vui lòng nhập mật khẩu';
+    else if (form.password.length < 6) e.password = 'Mật khẩu tối thiểu 6 ký tự';
+    if (!form.confirmPassword) e.confirmPassword = 'Vui lòng nhập lại mật khẩu';
+    else if (form.password !== form.confirmPassword) e.confirmPassword = 'Mật khẩu không khớp';
     if (!agreed) e.agreed = 'Vui lòng đồng ý với điều khoản';
     return e;
   };
@@ -75,7 +78,7 @@ const RegisterPage: React.FC = () => {
   };
 
   const inputCls = (field: string) =>
-    `w-full px-3 py-2.5 border rounded-lg text-sm text-gray-900 bg-white outline-none focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400 ${errors[field] ? 'border-red-400 focus:border-red-400' : 'border-gray-200 focus:border-blue-600'}`;
+    `w-full px-3 py-2.5 border rounded-lg text-sm text-gray-900 bg-white outline-none focus:ring-2 transition-all placeholder:text-gray-400 ${errors[field] ? 'border-red-500 focus:border-red-600 focus:ring-red-100' : 'border-gray-200 focus:border-blue-600 focus:ring-blue-100'}`;
 
   return (
     <div className="flex min-h-screen">
@@ -111,7 +114,7 @@ const RegisterPage: React.FC = () => {
           <h2 className="text-2xl font-bold text-gray-900 mb-1.5">Tạo tài khoản mới</h2>
           <p className="text-sm text-gray-500 mb-6">Điền thông tin để đăng ký tài khoản bệnh nhân.</p>
 
-          <form onSubmit={handleSubmit} id="register-form" className="space-y-4">
+          <form onSubmit={handleSubmit} id="register-form" className="space-y-4" noValidate>
             <div>
               <label className="block text-[13px] font-medium text-gray-700 mb-1.5">Họ tên đầy đủ</label>
               <input id="reg-fullName" name="fullName" type="text" className={inputCls('fullName')} placeholder="Nguyễn Văn A" value={form.fullName} onChange={handleChange} />
@@ -165,10 +168,19 @@ const RegisterPage: React.FC = () => {
               {errors.confirmPassword && <p className="text-xs text-red-500 mt-1">{errors.confirmPassword}</p>}
             </div>
             <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-              <input type="checkbox" id="reg-agree" className="accent-blue-600 w-4 h-4" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
+              <input
+                type="checkbox"
+                id="reg-agree"
+                className="accent-blue-600 w-4 h-4"
+                checked={agreed}
+                onChange={e => {
+                  setAgreed(e.target.checked);
+                  if (errors.agreed) setErrors(p => ({ ...p, agreed: '' }));
+                }}
+              />
               Tôi đồng ý với <Link to="#" className="text-blue-600 font-medium">điều khoản sử dụng</Link>
             </label>
-            {errors.agreed && <p className="text-xs text-red-500">{errors.agreed}</p>}
+            {errors.agreed && <p className="text-xs text-red-500 mt-1">{errors.agreed}</p>}
 
             <button type="submit" id="register-submit" disabled={loading}
               className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-60">

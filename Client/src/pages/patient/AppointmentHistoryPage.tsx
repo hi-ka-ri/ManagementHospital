@@ -29,11 +29,17 @@ const AppointmentHistoryPage: React.FC = () => {
   const [reviewTarget, setReviewTarget] = useState<Appointment | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const [reviewError, setReviewError] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reviewTarget) return;
+    if (!comment.trim()) {
+      setReviewError('Vui lòng nhập nhận xét của bạn');
+      return;
+    }
+    setReviewError('');
     setSubmittingReview(true);
     try {
       await patientApi.submitReview({
@@ -44,9 +50,11 @@ const AppointmentHistoryPage: React.FC = () => {
       addToast('Đánh giá bác sĩ thành công!', 'success');
       setReviewTarget(null);
       setComment('');
+      setReviewError('');
       setRating(5);
-    } catch (err: any) {
-      addToast(err.response?.data?.message || 'Đánh giá thất bại. Bạn chỉ có thể đánh giá lịch hẹn này một lần.', 'error');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      addToast(apiErr.response?.data?.message || 'Đánh giá thất bại. Bạn chỉ có thể đánh giá lịch hẹn này một lần.', 'error');
     } finally {
       setSubmittingReview(false);
     }
@@ -165,7 +173,7 @@ const AppointmentHistoryPage: React.FC = () => {
                   <div className="px-4 pb-3">
                     <button
                       id={`review-apt-${apt.id}`}
-                      onClick={() => setReviewTarget(apt)}
+                      onClick={() => { setReviewTarget(apt); setReviewError(''); }}
                       className="flex items-center gap-1.5 w-full justify-center py-1.5 border border-yellow-250 text-yellow-600 text-xs font-semibold rounded-lg hover:bg-yellow-50 transition-colors"
                     >
                       <Star size={13} className="fill-yellow-600" /> Đánh giá bác sĩ
@@ -219,8 +227,8 @@ const AppointmentHistoryPage: React.FC = () => {
       </Modal>
 
       {/* Review Modal */}
-      <Modal isOpen={!!reviewTarget} onClose={() => setReviewTarget(null)} title="Đánh giá bác sĩ" size="sm">
-        <form onSubmit={handleSubmitReview} className="space-y-4">
+      <Modal isOpen={!!reviewTarget} onClose={() => { setReviewTarget(null); setReviewError(''); }} title="Đánh giá bác sĩ" size="sm">
+        <form onSubmit={handleSubmitReview} className="space-y-4" noValidate>
           <p className="text-gray-700 text-sm">
             Bạn đang đánh giá bác sĩ <strong className="text-gray-900">{reviewTarget?.doctorName}</strong> cho lịch khám ngày{' '}
             <strong className="text-gray-900">{reviewTarget?.appointmentTime ? new Date(reviewTarget.appointmentTime).toLocaleDateString('vi-VN') : '—'}</strong>.
@@ -256,19 +264,26 @@ const AppointmentHistoryPage: React.FC = () => {
             </label>
             <textarea
               id="review-comment"
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all bg-white"
+              className={`w-full px-3 py-2 border rounded-lg text-sm text-gray-900 outline-none focus:ring-2 transition-all bg-white ${
+                reviewError
+                  ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+                  : 'border-gray-200 focus:border-blue-600 focus:ring-blue-100'
+              }`}
               rows={3}
               placeholder="Nhập cảm nhận của bạn về bác sĩ hoặc chất lượng dịch vụ..."
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              required
+              onChange={(e) => {
+                setComment(e.target.value);
+                if (reviewError) setReviewError('');
+              }}
             />
+            {reviewError && <p className="text-xs text-red-500 mt-1">{reviewError}</p>}
           </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
             <button
               type="button"
-              onClick={() => setReviewTarget(null)}
+              onClick={() => { setReviewTarget(null); setReviewError(''); }}
               className="px-4 py-2 border border-gray-250 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-50 transition-colors"
             >
               Hủy

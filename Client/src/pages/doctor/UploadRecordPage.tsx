@@ -193,7 +193,7 @@ const UploadRecordPage: React.FC = () => {
       </div>
 
       <div className="max-w-3xl mx-auto">
-        <form onSubmit={handleSubmit} id="upload-record-form" className="space-y-5">
+        <form onSubmit={handleSubmit} id="upload-record-form" className="space-y-5" noValidate>
 
           {/* Patient Info */}
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -284,7 +284,7 @@ const UploadRecordPage: React.FC = () => {
                           <div className="sm:col-span-6">
                             <label className="block text-xs font-semibold text-gray-600 mb-1">Tên thuốc <span className="text-red-500">*</span></label>
                             <select
-                              className={`${inp} py-2`}
+                              className={`${inp} py-2 ${errors[`medicine_${idx}`] ? 'border-red-500 focus:border-red-600 focus:ring-red-100' : 'border-gray-200'}`}
                               value={item.medicineId}
                               onChange={(e) => {
                                 updatePrescribedRow(idx, 'medicineId', e.target.value);
@@ -316,7 +316,7 @@ const UploadRecordPage: React.FC = () => {
                               <input
                                 type="number"
                                 min="1"
-                                className={`${inp} py-2`}
+                                className={`${inp} py-2 ${errors[`qty_${idx}`] ? 'border-red-500 focus:border-red-600 focus:ring-red-100' : 'border-gray-200'}`}
                                 value={item.quantity}
                                 onChange={(e) => {
                                   updatePrescribedRow(idx, 'quantity', Number(e.target.value));

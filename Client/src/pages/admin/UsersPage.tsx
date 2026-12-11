@@ -248,7 +248,7 @@ const UsersPage: React.FC = () => {
 
       {/* Add/Edit Modal */}
       <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editUser ? 'Sửa người dùng' : 'Thêm người dùng'}>
-        <form onSubmit={handleSave} id="user-form" className="space-y-4">
+        <form onSubmit={handleSave} id="user-form" className="space-y-4" noValidate>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-[13px] font-medium text-gray-700 mb-1.5">Họ tên</label>

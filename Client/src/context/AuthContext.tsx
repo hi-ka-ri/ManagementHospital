@@ -1,17 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import type { AuthUser, JwtResponse } from '../types';
-
-// Decode JWT payload (no library needed)
-function decodeJwt(token: string): Record<string, any> | null {
-  try {
-    const payload = token.split('.')[1];
-    const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    return JSON.parse(decoded);
-  } catch {
-    return null;
-  }
-}
+import { decodeJwt, isMojibakeOf } from '../utils/jwt';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -47,8 +37,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const isExpired = expMs < Date.now() + 60_000;
 
         if (!isExpired) {
+          // Auto-heal fullName if stored earlier using legacy Latin-1 atob decoding
+          const healedUser =
+            claims?.fullName && isMojibakeOf(parsedUser.fullName, claims.fullName)
+              ? { ...parsedUser, fullName: claims.fullName }
+              : parsedUser;
+          if (healedUser !== parsedUser) {
+            localStorage.setItem('hms_user', JSON.stringify(healedUser));
+          }
           // Token still valid — restore session immediately
-          setUser(parsedUser);
+          setUser(healedUser);
           setToken(storedToken);
           setIsLoading(false);
         } else if (storedRefreshToken) {
@@ -73,7 +71,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               );
               localStorage.setItem('hms_token', nextAccess);
               localStorage.setItem('hms_refresh_token', nextRefresh);
-              const updatedUser = { ...parsedUser, token: nextAccess, mustChangePassword: nextMustChange };
+              const nextFullName =
+                refreshedClaims?.fullName && isMojibakeOf(parsedUser.fullName, refreshedClaims.fullName)
+                  ? refreshedClaims.fullName
+                  : parsedUser.fullName;
+              const updatedUser = {
+                ...parsedUser,
+                fullName: nextFullName,
+                token: nextAccess,
+                mustChangePassword: nextMustChange,
+              };
               localStorage.setItem('hms_user', JSON.stringify(updatedUser));
 
               setUser(updatedUser);

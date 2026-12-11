@@ -98,7 +98,7 @@ const BookAppointmentPage: React.FC = () => {
           </div>
 
           <div className="p-6">
-            <form onSubmit={handleSubmit} id="book-appointment-form" className="space-y-5">
+            <form onSubmit={handleSubmit} id="book-appointment-form" className="space-y-5" noValidate>
               {/* Doctor select */}
               <div>
                 <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="book-doctor">

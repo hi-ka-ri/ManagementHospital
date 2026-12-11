@@ -23,6 +23,7 @@ const ProfilePage: React.FC = () => {
     phone: '',
   });
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
 
   React.useEffect(() => {
     const fetchProfile = async () => {
@@ -52,17 +53,34 @@ const ProfilePage: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: Record<string, string> = {};
+    if (!profile.fullName.trim()) {
+      nextErrors.fullName = 'Họ tên không được để trống';
+    }
+    if (!profile.email.trim()) {
+      nextErrors.email = 'Email không được để trống';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email.trim())) {
+      nextErrors.email = 'Email không hợp lệ';
+    }
+    if (profile.phone.trim() && !/^(0[3|5|7|8|9])+([0-9]{8})$/.test(profile.phone.trim())) {
+      nextErrors.phone = 'Số điện thoại không hợp lệ (10 chữ số bắt đầu bằng 0)';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setProfileErrors(nextErrors);
+      return;
+    }
+    setProfileErrors({});
     setSavingProfile(true);
     try {
       if (user?.role === 'DOCTOR') {
         await doctorApi.updateProfile({
-          fullName: profile.fullName,
-          phone: profile.phone,
+          fullName: profile.fullName.trim(),
+          phone: profile.phone.trim(),
         });
       } else if (user?.role === 'PATIENT') {
         await patientApi.updateProfile({
-          fullName: profile.fullName,
-          phone: profile.phone,
+          fullName: profile.fullName.trim(),
+          phone: profile.phone.trim(),
         });
       } else {
         // ADMIN or other role
@@ -73,16 +91,17 @@ const ProfilePage: React.FC = () => {
       const existingUserRaw = localStorage.getItem('hms_user');
       if (existingUserRaw) {
         const u = JSON.parse(existingUserRaw);
-        u.fullName = profile.fullName;
-        u.email = profile.email; // just in case
+        u.fullName = profile.fullName.trim();
+        u.email = profile.email.trim(); // just in case
         localStorage.setItem('hms_user', JSON.stringify(u));
         // Trigger context update
         window.dispatchEvent(new Event('auth:token-updated'));
       }
       
       addToast('Cập nhật thông tin thành công!', 'success');
-    } catch (err: any) {
-      addToast(err.response?.data?.message || 'Cập nhật thất bại. Vui lòng thử lại.', 'error');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      addToast(apiErr.response?.data?.message || 'Cập nhật thất bại. Vui lòng thử lại.', 'error');
     } finally {
       setSavingProfile(false);
     }
@@ -96,17 +115,29 @@ const ProfilePage: React.FC = () => {
   });
   const [showPwd, setShowPwd] = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
+  const [pwdErrors, setPwdErrors] = useState<Record<string, string>>({});
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pwdForm.newPassword !== pwdForm.confirmPassword) {
-      addToast('Mật khẩu mới không khớp', 'error');
+    const nextErrors: Record<string, string> = {};
+    if (!pwdForm.currentPassword) {
+      nextErrors.currentPassword = 'Vui lòng nhập mật khẩu hiện tại';
+    }
+    if (!pwdForm.newPassword) {
+      nextErrors.newPassword = 'Vui lòng nhập mật khẩu mới';
+    } else if (pwdForm.newPassword.length < 6) {
+      nextErrors.newPassword = 'Mật khẩu mới phải có ít nhất 6 ký tự';
+    }
+    if (!pwdForm.confirmPassword) {
+      nextErrors.confirmPassword = 'Vui lòng nhập lại mật khẩu mới';
+    } else if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+      nextErrors.confirmPassword = 'Mật khẩu không khớp';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setPwdErrors(nextErrors);
       return;
     }
-    if (pwdForm.newPassword.length < 6) {
-      addToast('Mật khẩu mới phải có ít nhất 6 ký tự', 'error');
-      return;
-    }
+    setPwdErrors({});
     setSavingPwd(true);
     try {
       await authApi.changePassword({
@@ -115,9 +146,10 @@ const ProfilePage: React.FC = () => {
       });
       addToast('Đổi mật khẩu thành công!', 'success');
       setPwdForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
       addToast(
-        err.response?.data?.message || 'Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại.',
+        apiErr.response?.data?.message || 'Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại.',
         'error'
       );
     } finally {
@@ -125,7 +157,12 @@ const ProfilePage: React.FC = () => {
     }
   };
 
-  const inp = 'w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400 bg-white';
+  const inp = (hasError?: boolean) =>
+    `w-full px-3 py-2.5 border rounded-lg text-sm text-gray-900 outline-none focus:ring-2 transition-all placeholder:text-gray-400 bg-white ${
+      hasError
+        ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+        : 'border-gray-200 focus:border-blue-600 focus:ring-blue-100'
+    }`;
   const inpReadonly = 'w-full px-3 py-2.5 border border-gray-100 rounded-lg text-sm text-gray-500 bg-gray-50 outline-none cursor-not-allowed';
 
   return (
@@ -201,7 +238,7 @@ const ProfilePage: React.FC = () => {
                 <h2 className="text-base font-semibold text-gray-900">Thông tin cá nhân</h2>
               </div>
               <div className="p-6">
-                <form onSubmit={handleSaveProfile} id="profile-form" className="space-y-4">
+                <form onSubmit={handleSaveProfile} id="profile-form" className="space-y-4" noValidate>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="profile-fullname">
@@ -210,10 +247,14 @@ const ProfilePage: React.FC = () => {
                       <input
                         id="profile-fullname"
                         type="text"
-                        className={inp}
+                        className={inp(!!profileErrors.fullName)}
                         value={profile.fullName}
-                        onChange={(e) => setProfile((p) => ({ ...p, fullName: e.target.value }))}
+                        onChange={(e) => {
+                          setProfile((p) => ({ ...p, fullName: e.target.value }));
+                          if (profileErrors.fullName) setProfileErrors((prev) => ({ ...prev, fullName: '' }));
+                        }}
                       />
+                      {profileErrors.fullName && <p className="text-xs text-red-500 mt-1">{profileErrors.fullName}</p>}
                     </div>
                     <div>
                       <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="profile-username">
@@ -236,10 +277,14 @@ const ProfilePage: React.FC = () => {
                       <input
                         id="profile-email"
                         type="email"
-                        className={inp}
+                        className={inp(!!profileErrors.email)}
                         value={profile.email}
-                        onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))}
+                        onChange={(e) => {
+                          setProfile((p) => ({ ...p, email: e.target.value }));
+                          if (profileErrors.email) setProfileErrors((prev) => ({ ...prev, email: '' }));
+                        }}
                       />
+                      {profileErrors.email && <p className="text-xs text-red-500 mt-1">{profileErrors.email}</p>}
                     </div>
                     <div>
                       <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="profile-phone">
@@ -248,11 +293,15 @@ const ProfilePage: React.FC = () => {
                       <input
                         id="profile-phone"
                         type="tel"
-                        className={inp}
+                        className={inp(!!profileErrors.phone)}
                         placeholder="0901234567"
                         value={profile.phone}
-                        onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))}
+                        onChange={(e) => {
+                          setProfile((p) => ({ ...p, phone: e.target.value }));
+                          if (profileErrors.phone) setProfileErrors((prev) => ({ ...prev, phone: '' }));
+                        }}
                       />
+                      {profileErrors.phone && <p className="text-xs text-red-500 mt-1">{profileErrors.phone}</p>}
                     </div>
                   </div>
                   <div>
@@ -289,7 +338,7 @@ const ProfilePage: React.FC = () => {
                 <h2 className="text-base font-semibold text-gray-900">Đổi mật khẩu</h2>
               </div>
               <div className="p-6">
-                <form onSubmit={handleChangePassword} id="change-password-form" className="space-y-4">
+                <form onSubmit={handleChangePassword} id="change-password-form" className="space-y-4" noValidate>
                   <div>
                     <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="current-pwd">
                       Mật khẩu hiện tại
@@ -298,11 +347,13 @@ const ProfilePage: React.FC = () => {
                       <input
                         id="current-pwd"
                         type={showPwd ? 'text' : 'password'}
-                        className={`${inp} pr-11`}
+                        className={`${inp(!!pwdErrors.currentPassword)} pr-11`}
                         placeholder="Nhập mật khẩu hiện tại"
                         value={pwdForm.currentPassword}
-                        onChange={(e) => setPwdForm((p) => ({ ...p, currentPassword: e.target.value }))}
-                        required
+                        onChange={(e) => {
+                          setPwdForm((p) => ({ ...p, currentPassword: e.target.value }));
+                          if (pwdErrors.currentPassword) setPwdErrors((prev) => ({ ...prev, currentPassword: '' }));
+                        }}
                       />
                       <button
                         type="button"
@@ -312,6 +363,7 @@ const ProfilePage: React.FC = () => {
                         {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
+                    {pwdErrors.currentPassword && <p className="text-xs text-red-500 mt-1">{pwdErrors.currentPassword}</p>}
                   </div>
                   <div>
                     <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="new-pwd">
@@ -320,12 +372,15 @@ const ProfilePage: React.FC = () => {
                     <input
                       id="new-pwd"
                       type={showPwd ? 'text' : 'password'}
-                      className={inp}
+                      className={inp(!!pwdErrors.newPassword)}
                       placeholder="Tối thiểu 6 ký tự"
                       value={pwdForm.newPassword}
-                      onChange={(e) => setPwdForm((p) => ({ ...p, newPassword: e.target.value }))}
-                      required
+                      onChange={(e) => {
+                        setPwdForm((p) => ({ ...p, newPassword: e.target.value }));
+                        if (pwdErrors.newPassword) setPwdErrors((prev) => ({ ...prev, newPassword: '' }));
+                      }}
                     />
+                    {pwdErrors.newPassword && <p className="text-xs text-red-500 mt-1">{pwdErrors.newPassword}</p>}
                   </div>
                   <div>
                     <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="confirm-pwd">
@@ -334,18 +389,22 @@ const ProfilePage: React.FC = () => {
                     <input
                       id="confirm-pwd"
                       type={showPwd ? 'text' : 'password'}
-                      className={`${inp} ${
-                        pwdForm.confirmPassword && pwdForm.confirmPassword !== pwdForm.newPassword
-                          ? 'border-red-300 focus:border-red-400 focus:ring-red-100'
-                          : ''
-                      }`}
+                      className={inp(
+                        !!pwdErrors.confirmPassword ||
+                        (!!pwdForm.confirmPassword && pwdForm.confirmPassword !== pwdForm.newPassword)
+                      )}
                       placeholder="Nhập lại mật khẩu mới"
                       value={pwdForm.confirmPassword}
-                      onChange={(e) => setPwdForm((p) => ({ ...p, confirmPassword: e.target.value }))}
-                      required
+                      onChange={(e) => {
+                        setPwdForm((p) => ({ ...p, confirmPassword: e.target.value }));
+                        if (pwdErrors.confirmPassword) setPwdErrors((prev) => ({ ...prev, confirmPassword: '' }));
+                      }}
                     />
-                    {pwdForm.confirmPassword && pwdForm.confirmPassword !== pwdForm.newPassword && (
-                      <p className="text-xs text-red-500 mt-1">Mật khẩu không khớp</p>
+                    {(pwdErrors.confirmPassword ||
+                      (pwdForm.confirmPassword && pwdForm.confirmPassword !== pwdForm.newPassword)) && (
+                      <p className="text-xs text-red-500 mt-1">
+                        {pwdErrors.confirmPassword || 'Mật khẩu không khớp'}
+                      </p>
                     )}
                   </div>
                   <div className="flex justify-end pt-2">

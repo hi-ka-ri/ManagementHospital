@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Heart, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { authApi } from '../../services/api';
+import { decodeJwt } from '../../utils/jwt';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -15,31 +16,53 @@ const LoginPage: React.FC = () => {
   const [remember, setRemember] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const validate = () => {
+    const nextErrors: Record<string, string> = {};
+    if (!username.trim()) nextErrors.username = 'Vui lòng nhập tên đăng nhập';
+    if (!password) nextErrors.password = 'Vui lòng nhập mật khẩu';
+    return nextErrors;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    setErrors({});
     setLoading(true);
     try {
-      const res = await authApi.login({ username, password });
+      const res = await authApi.login({ username: username.trim(), password });
       const jwtData = res.data.data; // unwrap ApiDataResponse { success, message, data, status }
       login(jwtData);               // AuthContext decodes JWT to get role/id/username
       // Decode claims for immediate navigation
-      const payload = JSON.parse(atob(jwtData.accessToken.split('.')[1]));
-      if (jwtData.mustChangePassword || payload.mustChangePassword) {
+      const payload = decodeJwt(jwtData.accessToken);
+      if (jwtData.mustChangePassword || payload?.mustChangePassword) {
         navigate('/change-password-required', { replace: true });
         return;
       }
-      const role = payload.role as string;
+      const role = payload?.role;
       if (role === 'ADMIN') navigate('/admin/dashboard');
       else if (role === 'DOCTOR') navigate('/doctor/dashboard');
       else navigate('/patient/home');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Tên đăng nhập hoặc mật khẩu không đúng.');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      setError(apiErr.response?.data?.message || 'Tên đăng nhập hoặc mật khẩu không đúng.');
     } finally {
       setLoading(false);
     }
   };
+
+  const inputCls = (field: string) =>
+    `w-full px-3 py-2.5 border rounded-lg text-sm text-gray-900 bg-white outline-none focus:ring-2 transition-all placeholder:text-gray-400 ${
+      errors[field]
+        ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+        : 'border-gray-200 focus:border-blue-600 focus:ring-blue-100'
+    }`;
 
   return (
     <div className="flex min-h-screen">
@@ -91,7 +114,7 @@ const LoginPage: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} id="login-form" className="space-y-4">
+          <form onSubmit={handleSubmit} id="login-form" className="space-y-4" noValidate>
             <div>
               <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="login-username">
                 Tên đăng nhập
@@ -99,13 +122,16 @@ const LoginPage: React.FC = () => {
               <input
                 id="login-username"
                 type="text"
-                className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400"
+                className={inputCls('username')}
                 placeholder="Nhập tên đăng nhập"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  if (errors.username) setErrors((prev) => ({ ...prev, username: '' }));
+                }}
                 autoComplete="username"
               />
+              {errors.username && <p className="text-xs text-red-500 mt-1">{errors.username}</p>}
             </div>
 
             <div>
@@ -116,11 +142,13 @@ const LoginPage: React.FC = () => {
                 <input
                   id="login-password"
                   type={showPwd ? 'text' : 'password'}
-                  className="w-full px-3 py-2.5 pr-11 border border-gray-200 rounded-lg text-sm text-gray-900 bg-white outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400"
+                  className={`${inputCls('password')} pr-11`}
                   placeholder="Nhập mật khẩu"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
+                  }}
                   autoComplete="current-password"
                 />
                 <button
@@ -132,6 +160,7 @@ const LoginPage: React.FC = () => {
                   {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              {errors.password && <p className="text-xs text-red-500 mt-1">{errors.password}</p>}
             </div>
 
             <div className="flex justify-between items-center">

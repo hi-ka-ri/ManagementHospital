@@ -8,13 +8,23 @@ const ForgotPasswordPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [emailError, setEmailError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!email.trim()) {
+      setEmailError('Vui lòng nhập email');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setEmailError('Email không hợp lệ');
+      return;
+    }
+    setEmailError('');
     setLoading(true);
     try {
-      await authApi.forgotPassword(email);
+      await authApi.forgotPassword(email.trim());
       setSent(true);
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
@@ -44,11 +54,25 @@ const ForgotPasswordPage: React.FC = () => {
           <>
             <p className="text-sm text-gray-500 mb-6">Nhập email đã đăng ký để nhận mã xác nhận đặt lại mật khẩu.</p>
             {error && <div className="mb-4 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">{error}</div>}
-            <form onSubmit={handleSubmit} id="forgot-form" className="space-y-4">
+            <form onSubmit={handleSubmit} id="forgot-form" className="space-y-4" noValidate>
               <div>
                 <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="forgot-email">Email</label>
-                <input id="forgot-email" type="email" className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400"
-                  placeholder="email@example.com" value={email} onChange={e => setEmail(e.target.value)} required />
+                <input
+                  id="forgot-email"
+                  type="email"
+                  className={`w-full px-3 py-2.5 border rounded-lg text-sm outline-none focus:ring-2 transition-all placeholder:text-gray-400 ${
+                    emailError
+                      ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+                      : 'border-gray-200 focus:border-blue-600 focus:ring-blue-100'
+                  }`}
+                  placeholder="email@example.com"
+                  value={email}
+                  onChange={e => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError('');
+                  }}
+                />
+                {emailError && <p className="text-xs text-red-500 mt-1">{emailError}</p>}
               </div>
               <button type="submit" id="forgot-submit" disabled={loading}
                 className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-60">

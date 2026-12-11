@@ -16,3 +16,6 @@ server/.gradle/
 server/bin/
 client/node_modules/
 client/dist/
+client/src/assets/img/*
+ke_hoach_chi_tiet.md
+ke_hoach_chi_tiet.pdf

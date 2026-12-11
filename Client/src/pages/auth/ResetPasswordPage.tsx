@@ -11,18 +11,41 @@ const ResetPasswordPage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const inp = 'w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400';
+  const inp = (field: string) =>
+    `w-full px-3 py-2.5 border rounded-lg text-sm text-gray-900 outline-none focus:ring-2 transition-all placeholder:text-gray-400 ${
+      errors[field]
+        ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+        : 'border-gray-200 focus:border-blue-600 focus:ring-blue-100'
+    }`;
+
+  const validate = () => {
+    const nextErrors: Record<string, string> = {};
+    if (!token.trim()) nextErrors.token = 'Vui lòng nhập mã xác nhận';
+    if (!newPassword) nextErrors.newPassword = 'Vui lòng nhập mật khẩu mới';
+    else if (newPassword.length < 6) nextErrors.newPassword = 'Mật khẩu mới phải có ít nhất 6 ký tự';
+    if (!confirmPassword) nextErrors.confirmPassword = 'Vui lòng nhập lại mật khẩu mới';
+    else if (newPassword !== confirmPassword) nextErrors.confirmPassword = 'Mật khẩu không khớp';
+    return nextErrors;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword !== confirmPassword) { setError('Mật khẩu không khớp'); return; }
-    setLoading(true); setError('');
+    setError('');
+    const nextErrors = validate();
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
+    setErrors({});
+    setLoading(true);
     try {
-      await authApi.resetPassword({ token, newPassword });
+      await authApi.resetPassword({ token: token.trim(), newPassword });
       navigate('/login', { state: { message: 'Đổi mật khẩu thành công!' } });
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Mã xác nhận không hợp lệ hoặc đã hết hạn.');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      setError(apiErr.response?.data?.message || 'Mã xác nhận không hợp lệ hoặc đã hết hạn.');
     } finally { setLoading(false); }
   };
 
@@ -35,18 +58,51 @@ const ResetPasswordPage: React.FC = () => {
         <h2 className="text-2xl font-bold text-gray-900 mb-1.5">Đặt lại mật khẩu</h2>
         <p className="text-sm text-gray-500 mb-6">Nhập mã xác nhận từ email và mật khẩu mới của bạn.</p>
         {error && <div className="mb-4 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">{error}</div>}
-        <form onSubmit={handleSubmit} id="reset-form" className="space-y-4">
+        <form onSubmit={handleSubmit} id="reset-form" className="space-y-4" noValidate>
           <div>
             <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="reset-token">Mã xác nhận</label>
-            <input id="reset-token" type="text" className={inp} placeholder="Nhập mã nhận được qua email" value={token} onChange={e => setToken(e.target.value)} required />
+            <input
+              id="reset-token"
+              type="text"
+              className={inp('token')}
+              placeholder="Nhập mã nhận được qua email"
+              value={token}
+              onChange={e => {
+                setToken(e.target.value);
+                if (errors.token) setErrors(prev => ({ ...prev, token: '' }));
+              }}
+            />
+            {errors.token && <p className="text-xs text-red-500 mt-1">{errors.token}</p>}
           </div>
           <div>
             <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="reset-new-pwd">Mật khẩu mới</label>
-            <input id="reset-new-pwd" type="password" className={inp} placeholder="Nhập mật khẩu mới" value={newPassword} onChange={e => setNewPassword(e.target.value)} required />
+            <input
+              id="reset-new-pwd"
+              type="password"
+              className={inp('newPassword')}
+              placeholder="Nhập mật khẩu mới"
+              value={newPassword}
+              onChange={e => {
+                setNewPassword(e.target.value);
+                if (errors.newPassword) setErrors(prev => ({ ...prev, newPassword: '' }));
+              }}
+            />
+            {errors.newPassword && <p className="text-xs text-red-500 mt-1">{errors.newPassword}</p>}
           </div>
           <div>
             <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="reset-confirm-pwd">Nhập lại mật khẩu mới</label>
-            <input id="reset-confirm-pwd" type="password" className={inp} placeholder="Nhập lại mật khẩu mới" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
+            <input
+              id="reset-confirm-pwd"
+              type="password"
+              className={inp('confirmPassword')}
+              placeholder="Nhập lại mật khẩu mới"
+              value={confirmPassword}
+              onChange={e => {
+                setConfirmPassword(e.target.value);
+                if (errors.confirmPassword) setErrors(prev => ({ ...prev, confirmPassword: '' }));
+              }}
+            />
+            {errors.confirmPassword && <p className="text-xs text-red-500 mt-1">{errors.confirmPassword}</p>}
           </div>
           <button type="submit" id="reset-submit" disabled={loading}
             className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-60">

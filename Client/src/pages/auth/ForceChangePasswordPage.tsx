@@ -13,6 +13,7 @@ const ForceChangePasswordPage: React.FC = () => {
   const [showPwd, setShowPwd] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   if (isLoading) {
     return (
@@ -36,18 +37,28 @@ const ForceChangePasswordPage: React.FC = () => {
     e.preventDefault();
     setError('');
 
-    if (newPassword.length < 6) {
-      setError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+    const nextErrors: Record<string, string> = {};
+    if (!currentPassword.trim()) {
+      nextErrors.currentPassword = 'Vui lòng nhập mật khẩu tạm hiện tại';
+    }
+    if (!newPassword) {
+      nextErrors.newPassword = 'Vui lòng nhập mật khẩu mới';
+    } else if (newPassword.length < 6) {
+      nextErrors.newPassword = 'Mật khẩu mới phải có ít nhất 6 ký tự';
+    } else if (currentPassword && newPassword === currentPassword) {
+      nextErrors.newPassword = 'Mật khẩu mới không được trùng với mật khẩu tạm hiện tại';
+    }
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = 'Vui lòng nhập lại mật khẩu mới';
+    } else if (newPassword !== confirmPassword) {
+      nextErrors.confirmPassword = 'Mật khẩu nhập lại không khớp';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setError('Mật khẩu nhập lại không khớp.');
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setError('Mật khẩu mới không được trùng với mật khẩu tạm hiện tại.');
-      return;
-    }
+    setErrors({});
 
     setSubmitting(true);
     try {
@@ -82,8 +93,12 @@ const ForceChangePasswordPage: React.FC = () => {
     navigate('/login', { replace: true });
   };
 
-  const inp =
-    'w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 transition-all placeholder:text-gray-400';
+  const inp = (field: string) =>
+    `w-full px-3 py-2.5 border rounded-lg text-sm text-gray-900 outline-none focus:ring-2 transition-all placeholder:text-gray-400 ${
+      errors[field]
+        ? 'border-red-500 focus:border-red-600 focus:ring-red-100'
+        : 'border-gray-200 focus:border-blue-600 focus:ring-blue-100'
+    }`;
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-5">
@@ -102,7 +117,7 @@ const ForceChangePasswordPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} id="force-change-password-form" className="space-y-4">
+        <form onSubmit={handleSubmit} id="force-change-password-form" className="space-y-4" noValidate>
           <div>
             <label className="block text-[13px] font-medium text-gray-700 mb-1.5" htmlFor="temp-password">
               Mật khẩu tạm hiện tại
@@ -111,11 +126,13 @@ const ForceChangePasswordPage: React.FC = () => {
               <input
                 id="temp-password"
                 type={showPwd ? 'text' : 'password'}
-                className={`${inp} pr-11`}
+                className={`${inp('currentPassword')} pr-11`}
                 placeholder="Nhập mật khẩu tạm quản trị viên cung cấp"
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  if (errors.currentPassword) setErrors((prev) => ({ ...prev, currentPassword: '' }));
+                }}
               />
               <button
                 type="button"
@@ -125,6 +142,7 @@ const ForceChangePasswordPage: React.FC = () => {
                 {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+            {errors.currentPassword && <p className="text-xs text-red-500 mt-1">{errors.currentPassword}</p>}
           </div>
 
           <div>
@@ -134,12 +152,15 @@ const ForceChangePasswordPage: React.FC = () => {
             <input
               id="new-password"
               type={showPwd ? 'text' : 'password'}
-              className={inp}
+              className={inp('newPassword')}
               placeholder="Tối thiểu 6 ký tự"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                if (errors.newPassword) setErrors((prev) => ({ ...prev, newPassword: '' }));
+              }}
             />
+            {errors.newPassword && <p className="text-xs text-red-500 mt-1">{errors.newPassword}</p>}
           </div>
 
           <div>
@@ -149,12 +170,15 @@ const ForceChangePasswordPage: React.FC = () => {
             <input
               id="confirm-new-password"
               type={showPwd ? 'text' : 'password'}
-              className={inp}
+              className={inp('confirmPassword')}
               placeholder="Nhập lại mật khẩu mới"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (errors.confirmPassword) setErrors((prev) => ({ ...prev, confirmPassword: '' }));
+              }}
             />
+            {errors.confirmPassword && <p className="text-xs text-red-500 mt-1">{errors.confirmPassword}</p>}
           </div>
 
           <button
