@@ -30,13 +30,28 @@ public class ResponseMapper {
     }
 
     public static AppointmentResponse toAppointment(Appointment a) {
+        String patientName = a.getPatient() != null
+                ? a.getPatient().getFullName()
+                : a.getGuestFullName();
+        String patientPhone = a.getPatient() != null
+                ? a.getPatient().getPhone()
+                : a.getGuestPhone();
         return AppointmentResponse.builder()
                 .id(a.getId())
-                .patientId(a.getPatient().getId())
-                .patientName(a.getPatient().getFullName())
-                .doctorId(a.getDoctor().getId())
-                .doctorName(a.getDoctor().getFullName())
-                .appointmentTime(a.getAppointmentTime()).status(a.getStatus())
+                .bookingCode(a.getBookingCode())
+                .patientId(a.getPatient() != null ? a.getPatient().getId() : null)
+                .patientName(patientName)
+                .patientPhone(patientPhone)
+                .doctorId(a.getDoctor() != null ? a.getDoctor().getId() : null)
+                .doctorName(a.getDoctor() != null ? a.getDoctor().getFullName() : null)
+                .specialtyId(a.getSpecialty() != null ? a.getSpecialty().getId() : null)
+                .specialtyName(a.getSpecialty() != null ? a.getSpecialty().getName() : null)
+                .roomNumber(a.getSpecialty() != null ? a.getSpecialty().getRoomNumber() : null)
+                .appointmentTime(a.getAppointmentTime())
+                .status(a.getStatus())
+                .bookingType(a.getBookingType())
+                .paymentMethod(a.getPaymentMethod())
+                .paymentExpiresAt(a.getPaymentExpiresAt())
                 .symptomDescription(a.getSymptomDescription())
                 .build();
     }
@@ -62,6 +77,14 @@ public class ResponseMapper {
                 .doctorId(r.getDoctor().getId())
                 .doctorName(r.getDoctor().getFullName())
                 .diagnosis(r.getDiagnosis())
+                .bloodPressure(r.getBloodPressure())
+                .heartRate(r.getHeartRate())
+                .temperature(r.getTemperature())
+                .spo2(r.getSpo2())
+                .weightKg(r.getWeightKg())
+                .doctorReview(r.getDoctorReview())
+                .doctorAdvice(r.getDoctorAdvice())
+                .followUpDate(r.getFollowUpDate())
                 .medicines(r.getPrescribedMedicines() != null ?
                         r.getPrescribedMedicines().stream()
                                 .map(ResponseMapper::toPrescribedMedicine)

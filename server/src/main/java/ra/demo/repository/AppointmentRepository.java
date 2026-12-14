@@ -13,6 +13,7 @@ import ra.demo.model.enums.AppointmentStatus;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
     boolean existsByDoctorAndAppointmentTimeAndStatusIn(User doctor, LocalDateTime appointmentTime,
@@ -20,6 +21,25 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     boolean existsByPatientAndAppointmentTimeAndStatusIn(User patient, LocalDateTime appointmentTime,
                                                          Collection<AppointmentStatus> statuses);
+
+    boolean existsByGuestPhoneAndAppointmentTimeAndStatusIn(String guestPhone, LocalDateTime appointmentTime,
+                                                            Collection<AppointmentStatus> statuses);
+
+    boolean existsByGuestPhoneAndStatusIn(String guestPhone, Collection<AppointmentStatus> statuses);
+
+    @EntityGraph(attributePaths = {"doctor", "specialty", "patient"})
+    Optional<Appointment> findByBookingCode(String bookingCode);
+
+    List<Appointment> findByStatusAndPaymentExpiresAtBefore(AppointmentStatus status, LocalDateTime cutoff);
+
+    @EntityGraph(attributePaths = {"patient", "doctor", "specialty"})
+    List<Appointment> findByDoctorIdAndStatusInOrderByAppointmentTimeAsc(Long doctorId, Collection<AppointmentStatus> statuses);
+
+    @EntityGraph(attributePaths = {"patient", "doctor", "specialty"})
+    List<Appointment> findByDoctorIdAndAppointmentTimeBetweenAndStatusIn(
+            Long doctorId, LocalDateTime from, LocalDateTime to, Collection<AppointmentStatus> statuses);
+
+    boolean existsByBookingCode(String bookingCode);
 
     Page<Appointment> findByPatient(User patient, Pageable pageable);
 
@@ -63,8 +83,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     // Lịch hôm nay toàn hệ thống (Admin)
     Page<Appointment> findByAppointmentTimeBetween(LocalDateTime from, LocalDateTime to, Pageable pageable);
 
-    // Danh sách bệnh nhân từng khám với doctor (dùng distinct)
-    @Query("SELECT DISTINCT a.patient FROM Appointment a WHERE a.doctor = :doctor")
+    // Danh sách bệnh nhân từng khám với doctor (dùng distinct, bỏ qua lịch guest chưa có tài khoản)
+    @Query("SELECT DISTINCT a.patient FROM Appointment a WHERE a.doctor = :doctor AND a.patient IS NOT NULL")
     List<User> findDistinctPatientsByDoctor(@Param("doctor") User doctor);
 
     // Lịch sắp tới của bệnh nhân

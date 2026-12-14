@@ -3,7 +3,7 @@ export interface JwtClaims {
   sub?: string;
   email?: string;
   fullName?: string;
-  role?: 'ADMIN' | 'DOCTOR' | 'PATIENT';
+  role?: 'ADMIN' | 'DOCTOR' | 'PATIENT' | 'RECEPTIONIST' | 'PHARMACIST';
   mustChangePassword?: boolean;
   exp?: number;
   [key: string]: unknown;

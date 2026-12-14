@@ -12,7 +12,9 @@ import ra.demo.model.enums.AppointmentStatus;
 import ra.demo.model.enums.RoleName;
 import ra.demo.repository.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Configuration
 @Profile("dev")
@@ -28,11 +30,21 @@ public class DataInitializer {
             AppointmentRepository appointmentRepo,
             MedicalRecordRepository medicalRecordRepo,
             ReviewRepository reviewRepo,
-            MedicineRepository medicineRepo
+            MedicineRepository medicineRepo,
+            SpecialtyRepository specialtyRepo,
+            DoctorProfileRepository doctorProfileRepo,
+            PatientProfileRepository patientProfileRepo
     ) {
         return args -> {
+            // Seed specialties, receptionist & doctor/patient profiles idempotently so existing dev DBs upgrade cleanly
+            if (specialtyRepo.count() == 0) {
+                log.info("[DEV] Seeding clinic specialties...");
+                seedSpecialties(specialtyRepo);
+            }
+
             if (userRepo.count() > 0) {
-                log.info("[DEV] Database already initialized, skipping demo seed.");
+                ensureReceptionistAndProfiles(userRepo, specialtyRepo, doctorProfileRepo, patientProfileRepo);
+                log.info("[DEV] Database already initialized, ensured clinic specialties & profiles.");
                 return;
             }
             log.info("[DEV] Database is empty, seeding demo data...");
@@ -391,6 +403,178 @@ public class DataInitializer {
                             .createdAt(LocalDateTime.now().minusDays(1))
                             .build()
             );
+
+            // Enrich seeded medical records with clinical vitals & doctor review
+            mr1.setBloodPressure("120/80 mmHg");
+            mr1.setHeartRate(82);
+            mr1.setTemperature(37.6);
+            mr1.setSpo2(98);
+            mr1.setWeightKg(65.0);
+            mr1.setDoctorReview("Nghe phổi có ít ran ngáy rải rác 2 bên, không khó thở. Đáp ứng tốt với kháng sinh đường uống.");
+            mr1.setDoctorAdvice("Uống nhiều nước ấm, tránh đồ lạnh và khói bụi. Tái khám ngay nếu sốt cao > 39°C hoặc khó thở.");
+            mr1.setFollowUpDate(LocalDate.now().plusDays(5));
+            medicalRecordRepo.save(mr1);
+
+            mr2.setBloodPressure("115/75 mmHg");
+            mr2.setHeartRate(76);
+            mr2.setTemperature(36.7);
+            mr2.setSpo2(99);
+            mr2.setWeightKg(54.0);
+            mr2.setDoctorReview("Ấn đau nhẹ vùng thượng vị, không có dấu hiệu xuất huyết tiêu hóa. Triệu chứng điển hình trào ngược dạ dày thực quản.");
+            mr2.setDoctorAdvice("Chia nhỏ bữa ăn, không nằm ngay sau ăn 2 giờ, hạn chế cà phê và đồ chua cay.");
+            mr2.setFollowUpDate(LocalDate.now().plusDays(14));
+            medicalRecordRepo.save(mr2);
+
+            ensureReceptionistAndProfiles(userRepo, specialtyRepo, doctorProfileRepo, patientProfileRepo);
         };
+    }
+
+    private void seedSpecialties(SpecialtyRepository specialtyRepo) {
+        specialtyRepo.saveAll(List.of(
+                Specialty.builder()
+                        .code("NOI_TONG_QUAT")
+                        .name("Nội Tổng Quát")
+                        .roomNumber("Phòng 101 - Tầng 1")
+                        .description("Khám tổng quát, tầm soát bệnh lý nội khoa, huyết áp, tiểu đường, hô hấp và tư vấn sức khỏe định kỳ.")
+                        .commonSymptoms("sốt, mệt mỏi, đau đầu, cảm cúm, ho, khó ngủ, khám tổng quát, tiểu đường")
+                        .triageGuidance("Phù hợp cho các triệu chứng toàn thân, sốt, mệt mỏi kéo dài, kiểm tra sức khỏe định kỳ hoặc chưa rõ nguyên nhân cơ quan.")
+                        .consultationFee(200000.0)
+                        .active(true)
+                        .build(),
+                Specialty.builder()
+                        .code("TIEU_HOA")
+                        .name("Nội Tiêu Hóa – Gan Mật")
+                        .roomNumber("Phòng 102 - Tầng 1")
+                        .description("Thăm khám và điều trị các bệnh lý dạ dày, trào ngược thực quản, đại tràng, gan mật.")
+                        .commonSymptoms("đau thượng vị, ợ chua, ợ nóng, đau bụng, buồn nôn, đầy hơi, khó tiêu, tiêu chảy, táo bón")
+                        .triageGuidance("Phù hợp khi có đau vùng thượng vị, ợ chua, trào ngược, rối loạn tiêu hóa hoặc đau bụng kéo dài.")
+                        .consultationFee(220000.0)
+                        .active(true)
+                        .build(),
+                Specialty.builder()
+                        .code("TAI_MUI_HONG")
+                        .name("Tai – Mũi – Họng")
+                        .roomNumber("Phòng 201 - Tầng 2")
+                        .description("Khám nội soi tai mũi họng, điều trị viêm xoang, viêm mũi dị ứng, viêm họng, viêm amidan, ù tai.")
+                        .commonSymptoms("đau họng, nghẹt mũi, chảy mũi, viêm xoang, ù tai, đau tai, khàn tiếng, ho kéo dài")
+                        .triageGuidance("Phù hợp cho triệu chứng vùng tai, mũi, xoang, họng, khàn tiếng hoặc ho kéo dài.")
+                        .consultationFee(220000.0)
+                        .active(true)
+                        .build(),
+                Specialty.builder()
+                        .code("DA_LIEU")
+                        .name("Da Liễu")
+                        .roomNumber("Phòng 202 - Tầng 2")
+                        .description("Khám và điều trị viêm da cơ địa, dị ứng, mề đay, mụn trứng cá, nấm da và các bệnh lý tóc móng.")
+                        .commonSymptoms("ngứa, mẩn đỏ, nổi mề đay, dị ứng da, mụn, viêm da, nấm da, phát ban, rụng tóc")
+                        .triageGuidance("Phù hợp cho các tổn thương ngoài da, nổi mẩn ngứa, phát ban, viêm da cơ địa.")
+                        .consultationFee(200000.0)
+                        .active(true)
+                        .build(),
+                Specialty.builder()
+                        .code("TIM_MACH")
+                        .name("Tim Mạch")
+                        .roomNumber("Phòng 203 - Tầng 2")
+                        .description("Theo dõi tăng huyết áp, rối loạn nhịp tim, mỡ máu và tầm soát yếu tố nguy cơ tim mạch.")
+                        .commonSymptoms("tăng huyết áp, hồi hộp, tim đập nhanh, đánh trống ngực, chóng mặt, mỡ máu")
+                        .triageGuidance("Phù hợp cho theo dõi huyết áp, hồi hộp đánh trống ngực. Nếu đau thắt ngực dữ dội hoặc khó thở nặng, cần đi cấp cứu 115 ngay.")
+                        .consultationFee(250000.0)
+                        .active(true)
+                        .build(),
+                Specialty.builder()
+                        .code("NHI_KHOA")
+                        .name("Nhi Khoa")
+                        .roomNumber("Phòng 105 - Tầng 1")
+                        .description("Chăm sóc sức khỏe trẻ em, khám bệnh lý hô hấp, tiêu hóa nhi và tư vấn dinh dưỡng.")
+                        .commonSymptoms("trẻ sốt, bé ho, trẻ biếng ăn, tiêu chảy ở trẻ, phát ban trẻ em")
+                        .triageGuidance("Phù hợp cho bệnh nhi dưới 16 tuổi gặp vấn đề hô hấp, tiêu hóa, sốt hoặc dinh dưỡng.")
+                        .consultationFee(220000.0)
+                        .active(true)
+                        .build()
+        ));
+    }
+
+    private void ensureReceptionistAndProfiles(
+            UserRepository userRepo,
+            SpecialtyRepository specialtyRepo,
+            DoctorProfileRepository doctorProfileRepo,
+            PatientProfileRepository patientProfileRepo
+    ) {
+        if (!userRepo.existsByUsername("receptionist1")) {
+            userRepo.save(User.builder()
+                    .username("receptionist1")
+                    .email("receptionist1@hospital.com")
+                    .fullName("Lê Thị Quỳnh (Lễ tân)")
+                    .phone("0909888777")
+                    .password(encoder.encode("123456"))
+                    .role(RoleName.RECEPTIONIST)
+                    .active(true)
+                    .mustChangePassword(false)
+                    .build());
+        }
+
+        List<Specialty> specialties = specialtyRepo.findByActiveTrueOrderByNameAsc();
+        if (!specialties.isEmpty()) {
+            Specialty tmh = specialtyRepo.findByCodeIgnoreCase("TAI_MUI_HONG").orElse(specialties.get(0));
+            Specialty tieuHoa = specialtyRepo.findByCodeIgnoreCase("TIEU_HOA").orElse(specialties.get(0));
+            Specialty daLieu = specialtyRepo.findByCodeIgnoreCase("DA_LIEU").orElse(specialties.get(0));
+            Specialty noiTq = specialtyRepo.findByCodeIgnoreCase("NOI_TONG_QUAT").orElse(specialties.get(0));
+
+            userRepo.findByUsername("doctor1").ifPresent(d -> {
+                if (doctorProfileRepo.findByUserId(d.getId()).isEmpty()) {
+                    doctorProfileRepo.save(DoctorProfile.builder()
+                            .user(d).specialty(tmh).degree("BS.CKII").experienceYears(14)
+                            .bio("Chuyên sâu nội soi Tai Mũi Họng và điều trị viêm xoang, hô hấp trên.")
+                            .roomNumber(tmh.getRoomNumber()).consultationFee(tmh.getConsultationFee()).build());
+                }
+            });
+            userRepo.findByUsername("doctor2").ifPresent(d -> {
+                if (doctorProfileRepo.findByUserId(d.getId()).isEmpty()) {
+                    doctorProfileRepo.save(DoctorProfile.builder()
+                            .user(d).specialty(tieuHoa).degree("ThS.BS").experienceYears(11)
+                            .bio("Chuyên khoa Nội Tiêu Hóa – Gan Mật, giàu kinh nghiệm điều trị trào ngược dạ dày và viêm đại tràng.")
+                            .roomNumber(tieuHoa.getRoomNumber()).consultationFee(tieuHoa.getConsultationFee()).build());
+                }
+            });
+            userRepo.findByUsername("doctor3").ifPresent(d -> {
+                if (doctorProfileRepo.findByUserId(d.getId()).isEmpty()) {
+                    doctorProfileRepo.save(DoctorProfile.builder()
+                            .user(d).specialty(daLieu).degree("BS.CKI").experienceYears(9)
+                            .bio("Chuyên điều trị viêm da cơ địa, dị ứng và chăm sóc da liễu thẩm mỹ y khoa.")
+                            .roomNumber(daLieu.getRoomNumber()).consultationFee(daLieu.getConsultationFee()).build());
+                }
+            });
+
+            // Also ensure any additional active doctors have a profile
+            for (User doc : userRepo.findByRoleAndActiveTrueOrderByFullNameAsc(RoleName.DOCTOR)) {
+                if (doctorProfileRepo.findByUserId(doc.getId()).isEmpty()) {
+                    doctorProfileRepo.save(DoctorProfile.builder()
+                            .user(doc).specialty(noiTq).degree("Bác sĩ Đa khoa").experienceYears(6)
+                            .bio("Bác sĩ phụ trách khám tổng quát và theo dõi sức khỏe định kỳ.")
+                            .roomNumber(noiTq.getRoomNumber()).consultationFee(noiTq.getConsultationFee()).build());
+                }
+            }
+        }
+
+        // Ensure seeded patients have PatientProfile entries
+        List<User> patients = userRepo.findByRoleAndActiveTrueOrderByFullNameAsc(RoleName.PATIENT);
+        int idx = 1;
+        for (User p : patients) {
+            if (patientProfileRepo.findByUserId(p.getId()).isEmpty()) {
+                String code = String.format("BN-2026-%05d", idx++);
+                while (patientProfileRepo.existsByPatientCode(code)) {
+                    code = String.format("BN-2026-%05d", idx++);
+                }
+                patientProfileRepo.save(PatientProfile.builder()
+                        .user(p)
+                        .patientCode(code)
+                        .fullName(p.getFullName())
+                        .phone(p.getPhone() != null ? p.getPhone() : p.getUsername())
+                        .email(p.getEmail())
+                        .gender("Khác")
+                        .createdAt(LocalDateTime.now())
+                        .build());
+            }
+        }
     }
 }

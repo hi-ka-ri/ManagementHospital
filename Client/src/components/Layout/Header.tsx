@@ -11,7 +11,11 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const roleLabel: Record<string, string> = {
-    ADMIN: 'Quản trị viên', DOCTOR: 'Bác sĩ', PATIENT: 'Bệnh nhân',
+    ADMIN: 'Quản trị viên',
+    DOCTOR: 'Bác sĩ',
+    PATIENT: 'Bệnh nhân',
+    RECEPTIONIST: 'Lễ tân / Thu ngân',
+    PHARMACIST: 'Dược sĩ',
   };
 
   return (

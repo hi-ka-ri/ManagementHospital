@@ -9,8 +9,11 @@ import ra.demo.model.entity.MedicalRecord;
 import ra.demo.model.entity.User;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Long> {
+    @EntityGraph(attributePaths = {"doctor", "patient", "appointment", "prescribedMedicines", "prescribedMedicines.medicine"})
+    Optional<MedicalRecord> findByAppointmentId(Long appointmentId);
     Page<MedicalRecord> findByPatient(User patient, Pageable pageable);
 
     @EntityGraph(attributePaths = {"doctor", "prescribedMedicines", "prescribedMedicines.medicine"})

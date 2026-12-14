@@ -47,8 +47,9 @@ const LoginPage: React.FC = () => {
       }
       const role = payload?.role;
       if (role === 'ADMIN') navigate('/admin/dashboard');
+      else if (role === 'RECEPTIONIST') navigate('/staff/counter');
       else if (role === 'DOCTOR') navigate('/doctor/dashboard');
-      else navigate('/patient/home');
+      else navigate('/patient/portal');
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
       setError(apiErr.response?.data?.message || 'Tên đăng nhập hoặc mật khẩu không đúng.');
@@ -189,12 +190,20 @@ const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          <p className="text-center text-sm text-gray-500 mt-5">
-            Chưa có tài khoản?{' '}
-            <Link id="register-link" to="/register" className="font-medium text-blue-600 hover:text-blue-800">
-              Đăng ký ngay
-            </Link>
-          </p>
+          <div className="mt-5 p-3.5 rounded-xl bg-slate-50 border border-gray-100 text-xs text-gray-600 space-y-1.5 text-center">
+            <p>
+              <strong>Chưa có tài khoản bệnh nhân?</strong> Tài khoản được cấp tự động ngay sau khi bạn đặt lịch khám và hoàn tất thanh toán.
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <Link to="/booking" className="font-semibold text-blue-600 hover:text-blue-800">
+                Đặt lịch khám ngay
+              </Link>
+              <span className="text-gray-300">•</span>
+              <Link to="/" className="font-semibold text-gray-600 hover:text-blue-700">
+                ← Trang phòng khám
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -2,8 +2,8 @@ package ra.demo.model.dto.response;
 
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-
 import java.util.List;
 
 @Getter
@@ -19,6 +19,14 @@ public class MedicalRecordResponse {
     private Long doctorId;
     private String doctorName;
     private String diagnosis;
+    private String bloodPressure;
+    private Integer heartRate;
+    private Double temperature;
+    private Integer spo2;
+    private Double weightKg;
+    private String doctorReview;
+    private String doctorAdvice;
+    private LocalDate followUpDate;
     private List<PrescribedMedicineResponse> medicines;
     private String symptomDescription;
     private String fileUrl;

@@ -13,6 +13,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isDoctor: boolean;
   isPatient: boolean;
+  isReceptionist: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -49,18 +50,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(healedUser);
           setToken(storedToken);
           setIsLoading(false);
-        } else if (storedRefreshToken) {
-          // Access token expired but we have a refresh token — silently refresh
+        } else {
+          // Access token expired — silently refresh via HttpOnly Cookie (with fallback to stored refreshToken if present)
           fetch('/api/v1/auth/refresh', {
             method: 'POST',
+            credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken: storedRefreshToken }),
+            body: JSON.stringify(storedRefreshToken ? { refreshToken: storedRefreshToken } : {}),
           })
             .then((res) => (res.ok ? res.json() : Promise.reject(res)))
             .then((body) => {
               const data = body?.data ?? body ?? {};
               const nextAccess: string | undefined = data.accessToken ?? data.token;
-              const nextRefresh: string = data.refreshToken ?? storedRefreshToken;
 
               if (!nextAccess) throw new Error('No access token');
 
@@ -69,12 +70,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               const nextMustChange = Boolean(
                 data.mustChangePassword ?? refreshedClaims?.mustChangePassword ?? parsedUser.mustChangePassword ?? false
               );
-              localStorage.setItem('hms_token', nextAccess);
-              localStorage.setItem('hms_refresh_token', nextRefresh);
               const nextFullName =
                 refreshedClaims?.fullName && isMojibakeOf(parsedUser.fullName, refreshedClaims.fullName)
                   ? refreshedClaims.fullName
                   : parsedUser.fullName;
+              localStorage.setItem('hms_token', nextAccess);
               const updatedUser = {
                 ...parsedUser,
                 fullName: nextFullName,
@@ -93,11 +93,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               localStorage.removeItem('hms_refresh_token');
             })
             .finally(() => setIsLoading(false));
-        } else {
-          // No refresh token available — clear stale session
-          localStorage.removeItem('hms_user');
-          localStorage.removeItem('hms_token');
-          setIsLoading(false);
         }
       } catch {
         localStorage.removeItem('hms_user');
@@ -150,7 +145,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       username: claims?.sub ?? '',
       email: claims?.email ?? '',
       fullName: claims?.fullName ?? claims?.sub ?? '',
-      role: claims?.role as 'ADMIN' | 'DOCTOR' | 'PATIENT',
+      role: (claims?.role ?? 'PATIENT') as AuthUser['role'],
       token: jwt.accessToken,
       mustChangePassword,
     };
@@ -158,9 +153,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setToken(jwt.accessToken);
     localStorage.setItem('hms_user', JSON.stringify(authUser));
     localStorage.setItem('hms_token', jwt.accessToken);
-    if (jwt.refreshToken) {
-      localStorage.setItem('hms_refresh_token', jwt.refreshToken);
-    }
+    // Refresh token is managed securely via HttpOnly Cookie; clear any legacy localStorage copy
+    localStorage.removeItem('hms_refresh_token');
   };
 
   const logout = () => {
@@ -183,6 +177,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         isAdmin: user?.role === 'ADMIN',
         isDoctor: user?.role === 'DOCTOR',
         isPatient: user?.role === 'PATIENT',
+        isReceptionist: user?.role === 'RECEPTIONIST',
       }}
     >
       {children}

@@ -59,6 +59,10 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
             throw new ApiException("Lịch khám phải được duyệt hoặc hoàn thành trước khi tải hồ sơ bệnh án");
         }
 
+        if (a.getPatient() == null) {
+            throw new ApiException("Lịch khám chưa được thanh toán nên bệnh nhân chưa có tài khoản hồ sơ");
+        }
+
         if (repo.existsByAppointment(a)) {
             throw new ConflictException("Hồ sơ bệnh án đã tồn tại cho lịch khám này");
         }

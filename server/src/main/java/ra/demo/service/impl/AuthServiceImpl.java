@@ -20,7 +20,9 @@ import ra.demo.model.dto.response.JwtResponse;
 import ra.demo.model.entity.PasswordResetToken;
 import ra.demo.model.entity.RefreshToken;
 import ra.demo.model.entity.User;
+import ra.demo.model.enums.AppointmentStatus;
 import ra.demo.model.enums.RoleName;
+import ra.demo.repository.AppointmentRepository;
 import ra.demo.repository.PasswordResetTokenRepository;
 import ra.demo.repository.RefreshTokenRepository;
 import ra.demo.repository.UserRepository;
@@ -41,6 +43,10 @@ import java.util.UUID;
 public class AuthServiceImpl implements AuthService {
     private static final String FORGOT_PASSWORD_GENERIC_MESSAGE =
             "Nếu email tồn tại trong hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi. Vui lòng kiểm tra hộp thư của bạn.";
+    private static final String UNPAID_ACCOUNT_LOGIN_MESSAGE =
+            "Tài khoản bệnh nhân chưa được kích hoạt. Vui lòng hoàn tất thanh toán hóa đơn (QR Online hoặc Tiền mặt tại quầy) để được cấp tài khoản.";
+    private static final List<AppointmentStatus> UNPAID_GUEST_STATUSES =
+            List.of(AppointmentStatus.PENDING_PAYMENT, AppointmentStatus.PENDING_COUNTER);
 
     private final AuthenticationManager authenticationManager;
     private final JwtProvider jwtProvider;
@@ -51,18 +57,28 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
     private final Environment environment;
+    private final AppointmentRepository appointmentRepository;
 
     @Override
     public JwtResponse login(LoginRequest r) {
+        String normalizedUsername = r.getUsername() != null ? r.getUsername().trim() : "";
+        Optional<User> existingUser = userRepository.findByUsername(normalizedUsername);
+        if (existingUser.isEmpty()
+                && appointmentRepository != null
+                && appointmentRepository.existsByGuestPhoneAndStatusIn(normalizedUsername, UNPAID_GUEST_STATUSES)) {
+            throw new ForbiddenException(UNPAID_ACCOUNT_LOGIN_MESSAGE);
+        }
+
         Authentication a = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(r.getUsername(), r.getPassword()));
-        User u = userRepository.findByUsername(r.getUsername().trim())
+                new UsernamePasswordAuthenticationToken(normalizedUsername, r.getPassword()));
+        User u = existingUser
+                .or(() -> userRepository.findByUsername(normalizedUsername))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
         if (!u.isActive()) {
             throw new ForbiddenException("Tài khoản đang bị vô hiệu hóa");
         }
         String access = jwtProvider.generateAccessToken(a);
-        String refresh = jwtProvider.generateRefreshToken(r.getUsername().trim());
+        String refresh = jwtProvider.generateRefreshToken(normalizedUsername);
         refreshTokenRepository.save(
                 RefreshToken.builder()
                         .token(refresh)
@@ -80,35 +96,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public JwtResponse registerPatient(RegisterRequest r) {
-        String username = r.getUsername().trim();
-
-        if (username.contains(" ")) {
-            throw new ConflictException("Username không được chứa dấu cách");
-        }
-
-        if (userRepository.existsByUsername(username)
-                || userRepository.existsByEmail(r.getEmail().trim())) {
-            throw new ConflictException("Username hoặc email đã tồn tại");
-        }
-
-        userRepository.save(
-                User.builder()
-                        .username(username)
-                        .email(r.getEmail().trim())
-                        .fullName(r.getFullName().trim())
-                        .phone(r.getPhone() != null ? r.getPhone().trim() : null)
-                        .password(passwordEncoder.encode(r.getPassword()))
-                        .role(RoleName.PATIENT)
-                        .active(true)
-                        .mustChangePassword(false)
-                        .build()
+        throw new ForbiddenException(
+                "Hệ thống không hỗ trợ tự đăng ký tài khoản. Vui lòng đặt lịch khám và hoàn tất thanh toán để được cấp tài khoản bệnh nhân."
         );
-
-        LoginRequest login = new LoginRequest();
-        login.setUsername(username);
-        login.setPassword(r.getPassword());
-
-        return login(login);
     }
 
     @Override

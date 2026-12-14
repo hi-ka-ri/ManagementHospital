@@ -33,8 +33,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AppointmentServiceImpl implements AppointmentService {
 
-    private static final List<AppointmentStatus> ACTIVE_BOOKING_STATUSES =
-            List.of(AppointmentStatus.PENDING, AppointmentStatus.APPROVED);
+    /** Trạng thái đang chiếm giữ khung giờ (dùng để chặn trùng lịch) */
+    public static final List<AppointmentStatus> ACTIVE_BOOKING_STATUSES = List.of(
+            AppointmentStatus.PENDING,
+            AppointmentStatus.APPROVED,
+            AppointmentStatus.PENDING_PAYMENT,
+            AppointmentStatus.PENDING_COUNTER,
+            AppointmentStatus.CONFIRMED,
+            AppointmentStatus.IN_EXAMINATION);
 
     private final AppointmentRepository repo;
     private final UserRepository userRepo;
@@ -160,7 +166,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment a = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch khám"));
 
-        if (!a.getPatient().getId().equals(patient.getId())) {
+        if (a.getPatient() == null || !a.getPatient().getId().equals(patient.getId())) {
             throw new ForbiddenException("Bệnh nhân chỉ được hủy lịch khám của chính mình");
         }
 
@@ -237,7 +243,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment a = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch khám"));
 
-        if (!a.getPatient().getId().equals(patient.getId())) {
+        if (a.getPatient() == null || !a.getPatient().getId().equals(patient.getId())) {
             throw new ForbiddenException("Bạn không có quyền xem lịch khám này");
         }
 
@@ -308,7 +314,15 @@ public class AppointmentServiceImpl implements AppointmentService {
                         ||
                         (current == AppointmentStatus.APPROVED
                                 && (next == AppointmentStatus.COMPLETED
-                                || next == AppointmentStatus.CANCELLED));
+                                || next == AppointmentStatus.CANCELLED))
+                        ||
+                        (current == AppointmentStatus.CONFIRMED
+                                && (next == AppointmentStatus.IN_EXAMINATION
+                                || next == AppointmentStatus.COMPLETED
+                                || next == AppointmentStatus.CANCELLED))
+                        ||
+                        (current == AppointmentStatus.IN_EXAMINATION
+                                && next == AppointmentStatus.COMPLETED);
 
         if (!ok) {
             throw new ApiException(

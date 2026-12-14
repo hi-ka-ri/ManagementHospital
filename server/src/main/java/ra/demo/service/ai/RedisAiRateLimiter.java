@@ -14,14 +14,16 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class RedisAiRateLimiter implements AiRateLimiter {
 
-    private static final String KEY_PREFIX = "ai:ratelimit:user:";
+    private static final String USER_KEY_PREFIX = "ai:ratelimit:user:";
+    private static final String GUEST_KEY_PREFIX = "ai:ratelimit:guest:";
     private static final int MAX_LOCAL_ENTRIES_BEFORE_PRUNE = 1000;
 
     private final StringRedisTemplate redisTemplate;
     private final long maxRequests;
     private final long windowSeconds;
     private final boolean failClosed;
-    private final ConcurrentHashMap<Long, LocalWindow> localFallbackWindows = new ConcurrentHashMap<>();
+    private final long guestMaxRequests;
+    private final ConcurrentHashMap<String, LocalWindow> localFallbackWindows = new ConcurrentHashMap<>();
 
     public RedisAiRateLimiter(
             StringRedisTemplate redisTemplate,
@@ -29,10 +31,22 @@ public class RedisAiRateLimiter implements AiRateLimiter {
             @Value("${ai.rate-limit.window-seconds:3600}") long windowSeconds,
             @Value("${ai.rate-limit.fail-closed:false}") boolean failClosed
     ) {
+        this(redisTemplate, maxRequests, windowSeconds, failClosed, maxRequests);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RedisAiRateLimiter(
+            StringRedisTemplate redisTemplate,
+            @Value("${ai.rate-limit.max-requests:20}") long maxRequests,
+            @Value("${ai.rate-limit.window-seconds:3600}") long windowSeconds,
+            @Value("${ai.rate-limit.fail-closed:false}") boolean failClosed,
+            @Value("${ai.rate-limit.guest-max-requests:10}") long guestMaxRequests
+    ) {
         this.redisTemplate = redisTemplate;
         this.maxRequests = maxRequests;
         this.windowSeconds = windowSeconds;
         this.failClosed = failClosed;
+        this.guestMaxRequests = guestMaxRequests;
     }
 
     @Override
@@ -40,8 +54,16 @@ public class RedisAiRateLimiter implements AiRateLimiter {
         if (userId == null) {
             return;
         }
+        consume(USER_KEY_PREFIX + userId, maxRequests);
+    }
 
-        String key = KEY_PREFIX + userId;
+    @Override
+    public void checkAndConsumeGuest(String clientKey) {
+        String safeKey = (clientKey == null || clientKey.isBlank()) ? "unknown" : clientKey.trim();
+        consume(GUEST_KEY_PREFIX + safeKey, guestMaxRequests);
+    }
+
+    private void consume(String key, long limit) {
         Long currentCount;
         try {
             currentCount = redisTemplate.opsForValue().increment(key);
@@ -56,16 +78,16 @@ public class RedisAiRateLimiter implements AiRateLimiter {
                 );
             }
             log.warn("Redis unavailable during AI rate limit check; enforcing in-memory fallback rate limit.");
-            checkAndConsumeLocally(userId);
+            checkAndConsumeLocally(key, limit);
             return;
         }
 
-        if (currentCount != null && currentCount > maxRequests) {
-            throw limitExceededException();
+        if (currentCount != null && currentCount > limit) {
+            throw limitExceededException(limit);
         }
     }
 
-    private void checkAndConsumeLocally(Long userId) {
+    private void checkAndConsumeLocally(String key, long limit) {
         long nowMillis = System.currentTimeMillis();
         long windowMillis = windowSeconds * 1000L;
 
@@ -73,21 +95,21 @@ public class RedisAiRateLimiter implements AiRateLimiter {
             localFallbackWindows.entrySet().removeIf(entry -> entry.getValue().expiresAtMillis <= nowMillis);
         }
 
-        LocalWindow updated = localFallbackWindows.compute(userId, (id, existing) -> {
+        LocalWindow updated = localFallbackWindows.compute(key, (k, existing) -> {
             if (existing == null || existing.expiresAtMillis <= nowMillis) {
                 return new LocalWindow(1L, nowMillis + windowMillis);
             }
             return new LocalWindow(existing.count + 1L, existing.expiresAtMillis);
         });
 
-        if (updated != null && updated.count > maxRequests) {
-            throw limitExceededException();
+        if (updated != null && updated.count > limit) {
+            throw limitExceededException(limit);
         }
     }
 
-    private TooManyRequestsException limitExceededException() {
+    private TooManyRequestsException limitExceededException(long limit) {
         return new TooManyRequestsException(
-                "Bạn đã vượt quá giới hạn " + maxRequests
+                "Bạn đã vượt quá giới hạn " + limit
                         + " lượt hỏi trợ lý AI trong mỗi giờ. Vui lòng thử lại sau."
         );
     }

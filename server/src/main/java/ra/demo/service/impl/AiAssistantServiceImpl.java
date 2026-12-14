@@ -330,7 +330,7 @@ public class AiAssistantServiceImpl implements AiAssistantService {
                 sb.append("| :--- | :--- | :--- | :--- |\n");
                 for (Appointment a : todayAppts) {
                     sb.append("| ").append(a.getAppointmentTime().format(TIME_FMT))
-                            .append(" | ").append(a.getPatient().getFullName())
+                            .append(" | ").append(a.getPatient() != null ? a.getPatient().getFullName() : a.getGuestFullName())
                             .append(" | ").append(a.getSymptomDescription())
                             .append(" | `").append(a.getStatus()).append("` |\n");
                 }

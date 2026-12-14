@@ -45,5 +45,9 @@ class FlywaySchemaValidationTest {
         assertTrue(tables.contains("audit_logs"));
         assertTrue(tables.contains("refresh_token"));
         assertTrue(tables.contains("password_reset_token"));
+        assertTrue(tables.contains("specialties"));
+        assertTrue(tables.contains("doctor_profiles"));
+        assertTrue(tables.contains("patient_profiles"));
+        assertTrue(tables.contains("invoices"));
     }
 }

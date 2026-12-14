@@ -10,7 +10,7 @@ interface ChatMessage {
   variant?: 'default' | 'rate-limit' | 'error';
 }
 
-const buildWelcomeText = (role: 'ADMIN' | 'DOCTOR' | 'PATIENT', fullName: string): string => {
+const buildWelcomeText = (role: string, fullName: string): string => {
   if (role === 'ADMIN') {
     return `### 🖥️ Trợ lý Tra cứu Vận hành xin chào!\n\nChào Admin **${fullName}**. Tôi hỗ trợ tra cứu nhanh các số liệu quản trị phòng khám:\n\n* **Thống kê hệ thống**: Tổng số tài khoản, lịch hẹn và cảnh báo thuốc sắp hết.\n* **Kiểm tra kho thuốc**: Xem danh mục thuốc và số lượng tồn kho.\n* **Tổng số lịch hẹn**: Xem thống kê lịch hẹn theo trạng thái.`;
   }

@@ -3,6 +3,7 @@ import axios from 'axios';
 // Không set baseURL → dùng Vite proxy (vite.config.ts) để tránh CORS
 // Proxy sẽ tự forward /api/* → http://localhost:8080
 const api = axios.create({
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -85,10 +86,6 @@ api.interceptors.response.use(
     }
 
     const refreshToken = localStorage.getItem('hms_refresh_token');
-    if (!refreshToken) {
-      clearAuthState();
-      return Promise.reject(err);
-    }
 
     // Queue concurrent requests while refresh is in-flight
     if (isRefreshing) {
@@ -112,7 +109,7 @@ api.interceptors.response.use(
     try {
       const refreshResponse = await api.post(
         '/api/v1/auth/refresh',
-        { refreshToken },
+        refreshToken ? { refreshToken } : {},
         { headers: { 'X-Skip-Auth-Refresh': 'true' } }
       );
 
@@ -313,6 +310,43 @@ export const reviewApi = {
 // ========== AI ASSISTANT ==========
 export const aiApi = {
   chat: (message: string) => api.post('/api/v1/ai/chat', { message }),
+};
+
+// ========== PUBLIC CLINIC PORTAL, AI TRIAGE, BOOKING & PAYMENT ==========
+export const publicApi = {
+  getClinicInfo: () => api.get('/api/v1/public/clinic-info'),
+  getSpecialties: () => api.get('/api/v1/public/specialties'),
+  getDoctors: (specialtyId?: number) =>
+    api.get('/api/v1/public/doctors', { params: specialtyId ? { specialtyId } : undefined }),
+  getAvailableSlots: (doctorId: number, date: string) =>
+    api.get(`/api/v1/public/doctors/${doctorId}/available-slots`, { params: { date } }),
+  aiTriage: (symptoms: string) => api.post('/api/v1/public/ai/triage', { symptoms }),
+  createBooking: (data: object) => api.post('/api/v1/public/bookings', data),
+  getBooking: (code: string) => api.get(`/api/v1/public/bookings/${encodeURIComponent(code)}`),
+  confirmDemoQrPayment: (invoiceCode: string) =>
+    api.post(`/api/v1/public/payments/qr/${encodeURIComponent(invoiceCode)}/confirm-demo`),
+};
+
+// ========== STAFF COUNTER (RECEPTIONIST / ADMIN) ==========
+export const staffCounterApi = {
+  searchBookings: (params?: { query?: string; status?: string }) =>
+    api.get('/api/v1/staff/counter/bookings', { params }),
+  confirmCashPayment: (code: string) =>
+    api.post(`/api/v1/staff/counter/bookings/${encodeURIComponent(code)}/confirm-cash`),
+};
+
+// ========== PATIENT PORTAL (AUTHENTICATED PATIENT) ==========
+export const patientPortalApi = {
+  getOverview: () => api.get('/api/v1/patient/portal/overview'),
+  explainPrescription: (recordId: number) =>
+    api.post(`/api/v1/patient/portal/records/${recordId}/explain-prescription`),
+};
+
+// ========== DOCTOR EXAM & CLINICAL REVIEW ==========
+export const doctorExamApi = {
+  getExamAppointments: () => api.get('/api/v1/doctor/exams/appointments'),
+  completeExamination: (appointmentId: number, data: object) =>
+    api.post(`/api/v1/doctor/exams/appointments/${appointmentId}/complete`, data),
 };
 
 export default api;

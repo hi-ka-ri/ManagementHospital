@@ -42,14 +42,19 @@ public class SpringSecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Actuator health check (Docker / CI-CD)
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                        // Public auth endpoints
-                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/refresh",
+                        // Cổng thông tin phòng khám, Chatbot AI chọn khoa, Đặt lịch & Thanh toán QR công khai
+                        .requestMatchers("/api/v1/public/**").permitAll()
+                        // Auth endpoints (KHÔNG cho phép tự đăng ký công khai /register)
+                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                         // Swagger / OpenAPI — không yêu cầu xác thực
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/v3/api-docs").permitAll()
                         .requestMatchers("/api/v1/auth/logout", "/api/v1/auth/change-password").authenticated()
                         // Public: xem review và hồ sơ bác sĩ (không cần đăng nhập)
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/**", "/api/v1/doctors/**").permitAll()
+                        // Quầy lễ tân & thu ngân
+                        .requestMatchers("/api/v1/staff/counter/**").hasAnyRole("RECEPTIONIST", "ADMIN")
+                        .requestMatchers("/api/v1/staff/**").hasAnyRole("ADMIN", "DOCTOR", "RECEPTIONIST", "PHARMACIST")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR")
                         .requestMatchers("/api/v1/patient/**").hasRole("PATIENT")

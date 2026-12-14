@@ -47,7 +47,7 @@ public class ReviewServiceImpl implements ReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch khám"));
 
         // Chỉ được đánh giá lịch khám của chính mình
-        if (!appointment.getPatient().getId().equals(patient.getId())) {
+        if (appointment.getPatient() == null || !appointment.getPatient().getId().equals(patient.getId())) {
             throw new ForbiddenException("Bạn chỉ được đánh giá lịch khám của chính mình");
         }
 
