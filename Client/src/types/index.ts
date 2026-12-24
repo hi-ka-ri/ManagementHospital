@@ -68,6 +68,10 @@ export type AppointmentStatus =
 export type BookingType = 'ONLINE' | 'AT_COUNTER';
 export type PaymentMethod = 'QR_TRANSFER' | 'CASH';
 export type InvoiceStatus = 'UNPAID' | 'PAID' | 'CANCELLED';
+export type InvoiceType = 'CONSULTATION' | 'MEDICINE' | 'COMBINED';
+export type PaymentGateway = 'VIETQR' | 'VNPAY' | 'MOMO' | 'CASH';
+export type BatchStatus = 'ACTIVE' | 'EXPIRED' | 'DEPLETED' | 'DISPOSED';
+export type StockTransactionType = 'IMPORT' | 'EXPORT_PRESCRIPTION' | 'RETURN_PRESCRIPTION' | 'DISPOSE' | 'ADJUST';
 
 export interface Appointment {
   id: number;
@@ -101,6 +105,7 @@ export interface Medicine {
   unit: string;
   quantity: number;
   price: number;
+  minStock?: number;
 }
 
 export interface PrescribedMedicine {
@@ -303,10 +308,16 @@ export interface PublicBookingResponse {
   appointmentId: number;
   bookingCode: string;
   invoiceCode: string;
+  invoiceType?: InvoiceType;
+  medicalRecordId?: number | null;
   appointmentStatus: AppointmentStatus;
   invoiceStatus: InvoiceStatus;
   bookingType: BookingType;
   paymentMethod: PaymentMethod;
+  paymentGateway?: PaymentGateway | null;
+  gatewayTxnRef?: string | null;
+  consultationFee?: number;
+  medicineFee?: number;
   amount: number;
   specialtyId?: number;
   specialtyName?: string;
@@ -359,7 +370,106 @@ export interface PatientPortalVisit {
   invoiceStatus?: InvoiceStatus;
   paymentMethod?: PaymentMethod;
   paidAt?: string;
+  medicineInvoiceCode?: string;
+  medicineInvoiceAmount?: number;
+  medicineInvoiceStatus?: InvoiceStatus;
+  medicineInvoicePaidAt?: string;
   medicalRecord?: MedicalRecord | null;
+}
+
+export interface DoctorScheduleItem {
+  id?: number;
+  doctorId?: number;
+  doctorName?: string;
+  dayOfWeek: number;
+  dayLabel?: string;
+  startTime: string;
+  endTime: string;
+  active: boolean;
+}
+
+export interface DoctorLeaveItem {
+  id: number;
+  doctorId: number;
+  doctorName: string;
+  leaveDate: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  fullDay: boolean;
+  reason?: string | null;
+  createdAt: string;
+}
+
+export interface Supplier {
+  id: number;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  active: boolean;
+  createdAt?: string;
+}
+
+export interface MedicineBatch {
+  id: number;
+  medicineId: number;
+  medicineName: string;
+  medicineUnit: string;
+  supplierId?: number | null;
+  supplierName?: string | null;
+  batchNumber: string;
+  manufactureDate: string;
+  expiryDate: string;
+  quantityInitial: number;
+  quantityRemaining: number;
+  unitCost: number;
+  status: BatchStatus;
+  daysUntilExpiry: number;
+  expiryAlertLevel: 'EXPIRED' | 'WARNING_30' | 'WARNING_60' | 'OK';
+  createdAt: string;
+}
+
+export interface StockTransaction {
+  id: number;
+  medicineId: number;
+  medicineName: string;
+  medicineUnit: string;
+  batchId?: number | null;
+  batchNumber?: string | null;
+  transactionType: StockTransactionType;
+  quantity: number;
+  referenceType?: string | null;
+  referenceId?: number | null;
+  note?: string | null;
+  performedBy?: string | null;
+  createdAt: string;
+}
+
+export interface InventoryAlerts {
+  expiredCount: number;
+  expiring30DaysCount: number;
+  expiring60DaysCount: number;
+  lowStockCount: number;
+  expiredBatches: MedicineBatch[];
+  expiringIn30Days: MedicineBatch[];
+  expiringIn60Days: MedicineBatch[];
+  lowStockMedicines: Array<{
+    medicineId: number;
+    medicineName: string;
+    unit: string;
+    currentStock: number;
+    minStock: number;
+  }>;
+}
+
+export interface GatewayCheckoutResponse {
+  invoiceCode: string;
+  gateway: PaymentGateway;
+  amount: number;
+  paymentUrl: string;
+  signature: string;
+  txnRef: string;
+  sandboxIpnPayload: Record<string, string>;
 }
 
 export interface PatientPortalOverview {

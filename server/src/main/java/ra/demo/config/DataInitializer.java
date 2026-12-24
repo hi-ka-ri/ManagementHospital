@@ -6,14 +6,17 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import ra.demo.model.entity.*;
 import ra.demo.model.enums.AppointmentStatus;
+import ra.demo.model.enums.BatchStatus;
 import ra.demo.model.enums.RoleName;
 import ra.demo.repository.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 @Configuration
@@ -26,6 +29,7 @@ public class DataInitializer {
 
     @Bean
     CommandLineRunner init(
+            JdbcTemplate jdbcTemplate,
             UserRepository userRepo,
             AppointmentRepository appointmentRepo,
             MedicalRecordRepository medicalRecordRepo,
@@ -33,9 +37,16 @@ public class DataInitializer {
             MedicineRepository medicineRepo,
             SpecialtyRepository specialtyRepo,
             DoctorProfileRepository doctorProfileRepo,
-            PatientProfileRepository patientProfileRepo
+            PatientProfileRepository patientProfileRepo,
+            DoctorScheduleRepository doctorScheduleRepo,
+            SupplierRepository supplierRepo,
+            MedicineBatchRepository medicineBatchRepo
     ) {
         return args -> {
+            // Hibernate ddl-auto=update does not expand existing MySQL ENUM columns or relax NOT NULL;
+            // upgrade legacy dev schema columns idempotently before seeding.
+            upgradeLegacyDevColumns(jdbcTemplate);
+
             // Seed specialties, receptionist & doctor/patient profiles idempotently so existing dev DBs upgrade cleanly
             if (specialtyRepo.count() == 0) {
                 log.info("[DEV] Seeding clinic specialties...");
@@ -44,7 +55,8 @@ public class DataInitializer {
 
             if (userRepo.count() > 0) {
                 ensureReceptionistAndProfiles(userRepo, specialtyRepo, doctorProfileRepo, patientProfileRepo);
-                log.info("[DEV] Database already initialized, ensured clinic specialties & profiles.");
+                ensureSchedulesAndInventorySeed(userRepo, medicineRepo, doctorScheduleRepo, supplierRepo, medicineBatchRepo);
+                log.info("[DEV] Database already initialized, ensured clinic specialties, schedules & FEFO batches.");
                 return;
             }
             log.info("[DEV] Database is empty, seeding demo data...");
@@ -426,7 +438,25 @@ public class DataInitializer {
             medicalRecordRepo.save(mr2);
 
             ensureReceptionistAndProfiles(userRepo, specialtyRepo, doctorProfileRepo, patientProfileRepo);
+            ensureSchedulesAndInventorySeed(userRepo, medicineRepo, doctorScheduleRepo, supplierRepo, medicineBatchRepo);
         };
+    }
+
+    private void upgradeLegacyDevColumns(JdbcTemplate jdbcTemplate) {
+        List<String> alterStatements = List.of(
+                "ALTER TABLE users MODIFY COLUMN role ENUM('ADMIN', 'DOCTOR', 'PATIENT', 'RECEPTIONIST', 'PHARMACIST') NOT NULL",
+                "ALTER TABLE appointment MODIFY COLUMN patient_id BIGINT NULL",
+                "ALTER TABLE appointment MODIFY COLUMN status ENUM('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'COMPLETED', 'PENDING_PAYMENT', 'PENDING_COUNTER', 'CONFIRMED', 'IN_EXAMINATION', 'EXPIRED_CANCELLED') NULL",
+                "CREATE INDEX idx_invoices_appointment ON invoices (appointment_id)",
+                "ALTER TABLE invoices DROP INDEX uk_invoices_appointment"
+        );
+        for (String sql : alterStatements) {
+            try {
+                jdbcTemplate.execute(sql);
+            } catch (Exception ex) {
+                log.debug("[DEV] Skipped legacy schema alter ({}): {}", sql, ex.getMessage());
+            }
+        }
     }
 
     private void seedSpecialties(SpecialtyRepository specialtyRepo) {
@@ -513,6 +543,19 @@ public class DataInitializer {
                     .build());
         }
 
+        if (!userRepo.existsByUsername("pharmacist1")) {
+            userRepo.save(User.builder()
+                    .username("pharmacist1")
+                    .email("pharmacist1@hospital.com")
+                    .fullName("DS Phạm Minh Khôi (Dược sĩ)")
+                    .phone("0909777666")
+                    .password(encoder.encode("123456"))
+                    .role(RoleName.PHARMACIST)
+                    .active(true)
+                    .mustChangePassword(false)
+                    .build());
+        }
+
         List<Specialty> specialties = specialtyRepo.findByActiveTrueOrderByNameAsc();
         if (!specialties.isEmpty()) {
             Specialty tmh = specialtyRepo.findByCodeIgnoreCase("TAI_MUI_HONG").orElse(specialties.get(0));
@@ -574,6 +617,103 @@ public class DataInitializer {
                         .gender("Khác")
                         .createdAt(LocalDateTime.now())
                         .build());
+            }
+        }
+    }
+
+    private void ensureSchedulesAndInventorySeed(
+            UserRepository userRepo,
+            MedicineRepository medicineRepo,
+            DoctorScheduleRepository scheduleRepo,
+            SupplierRepository supplierRepo,
+            MedicineBatchRepository batchRepo
+    ) {
+        // Seed default weekly shifts (Mon-Sat morning & afternoon) for doctors without schedule rows
+        for (User doc : userRepo.findByRoleAndActiveTrueOrderByFullNameAsc(RoleName.DOCTOR)) {
+            if (!scheduleRepo.existsByDoctorId(doc.getId())) {
+                for (int day = 1; day <= 6; day++) {
+                    scheduleRepo.save(DoctorSchedule.builder()
+                            .doctor(doc)
+                            .dayOfWeek(day)
+                            .startTime(LocalTime.of(8, 0))
+                            .endTime(LocalTime.of(11, 30))
+                            .active(true)
+                            .build());
+                    scheduleRepo.save(DoctorSchedule.builder()
+                            .doctor(doc)
+                            .dayOfWeek(day)
+                            .startTime(LocalTime.of(13, 30))
+                            .endTime(LocalTime.of(17, 0))
+                            .active(true)
+                            .build());
+                }
+            }
+        }
+
+        // Seed sample suppliers and FEFO batches if empty
+        if (supplierRepo.count() == 0) {
+            Supplier dhg = supplierRepo.save(Supplier.builder()
+                    .name("Công ty CP Dược Hậu Giang (DHG Pharma)")
+                    .phone("0292 3891 433")
+                    .email("cskh@dhgpharma.com.vn")
+                    .address("288 Bis Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ")
+                    .active(true)
+                    .createdAt(LocalDateTime.now())
+                    .build());
+            Supplier traphaco = supplierRepo.save(Supplier.builder()
+                    .name("Công ty CP Traphaco")
+                    .phone("1800 6612")
+                    .email("info@traphaco.com.vn")
+                    .address("75 Yên Ninh, Ba Đình, Hà Nội")
+                    .active(true)
+                    .createdAt(LocalDateTime.now())
+                    .build());
+
+            List<Medicine> meds = medicineRepo.findAll();
+            LocalDate today = LocalDate.now();
+            int idx = 1;
+            for (Medicine med : meds) {
+                if (!batchRepo.existsByMedicineId(med.getId())) {
+                    int total = Math.max(med.getQuantity(), 60);
+                    int nearQty = Math.max(10, total / 4);
+                    int farQty = total - nearQty;
+                    Supplier sup = (idx % 2 == 0) ? traphaco : dhg;
+
+                    // Near-expiry batch (25 days) -> demonstrates 30-day alert & FEFO priority
+                    batchRepo.save(MedicineBatch.builder()
+                            .medicine(med)
+                            .supplier(sup)
+                            .batchNumber(String.format("LOT-%02dA", idx))
+                            .manufactureDate(today.minusMonths(11))
+                            .expiryDate(today.plusDays(25))
+                            .quantityInitial(nearQty)
+                            .quantityRemaining(nearQty)
+                            .unitCost(Math.round(med.getPrice() * 0.65))
+                            .status(BatchStatus.ACTIVE)
+                            .createdAt(LocalDateTime.now())
+                            .build());
+
+                    // Long-expiry batch (180 days)
+                    batchRepo.save(MedicineBatch.builder()
+                            .medicine(med)
+                            .supplier(sup)
+                            .batchNumber(String.format("LOT-%02dB", idx))
+                            .manufactureDate(today.minusMonths(2))
+                            .expiryDate(today.plusDays(180))
+                            .quantityInitial(farQty)
+                            .quantityRemaining(farQty)
+                            .unitCost(Math.round(med.getPrice() * 0.65))
+                            .status(BatchStatus.ACTIVE)
+                            .createdAt(LocalDateTime.now())
+                            .build());
+
+                    med.setQuantity(nearQty + farQty);
+                    if (med.getMinStock() <= 0) {
+                        med.setMinStock(20);
+                    }
+                    medicineRepo.save(med);
+                    idx++;
+                }
             }
         }
     }

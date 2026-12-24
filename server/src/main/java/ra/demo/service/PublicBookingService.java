@@ -59,8 +59,8 @@ public class PublicBookingService {
         if (!slotTime.isAfter(LocalDateTime.now())) {
             throw new ApiException("Vui lòng chọn khung giờ khám ở tương lai");
         }
-        if (!publicClinicService.isValidClinicSlot(slotTime.toLocalTime())) {
-            throw new ApiException("Khung giờ khám phải thuộc các khung giờ 30 phút làm việc của phòng khám");
+        if (!publicClinicService.isValidSlotForDoctor(req.getDoctorId(), slotTime)) {
+            throw new ApiException("Khung giờ khám không nằm trong ca làm việc khả dụng hoặc bác sĩ đang nghỉ phép vào ngày này");
         }
 
         Specialty specialty = specialtyRepository.findById(req.getSpecialtyId())
@@ -135,8 +135,12 @@ public class PublicBookingService {
         Invoice invoice = invoiceRepository.save(Invoice.builder()
                 .invoiceCode(invoiceCode)
                 .appointment(appointment)
+                .invoiceType(InvoiceType.CONSULTATION)
+                .consultationFee(fee)
+                .medicineFee(0.0)
                 .amount(fee)
                 .paymentMethod(req.getPaymentMethod())
+                .paymentGateway(isOnlineQr ? PaymentGateway.VIETQR : PaymentGateway.CASH)
                 .status(InvoiceStatus.UNPAID)
                 .qrPayload(qrPayload)
                 .transferContent(transferContent)
@@ -149,8 +153,9 @@ public class PublicBookingService {
     @Transactional(readOnly = true)
     public PublicBookingResponse getBookingByCode(String code) {
         String trimmed = code == null ? "" : code.trim();
-        Invoice invoice = invoiceRepository.findByAppointmentBookingCode(trimmed)
-                .or(() -> invoiceRepository.findByInvoiceCode(trimmed))
+        Invoice invoice = invoiceRepository.findByInvoiceCode(trimmed)
+                .or(() -> invoiceRepository.findByAppointmentBookingCodeAndInvoiceType(trimmed, InvoiceType.CONSULTATION))
+                .or(() -> invoiceRepository.findFirstByAppointmentBookingCodeOrderByCreatedAtAsc(trimmed))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu đặt lịch hoặc hóa đơn với mã: " + trimmed));
 
         return toBookingResponse(invoice.getAppointment(), invoice, null);
@@ -165,7 +170,11 @@ public class PublicBookingService {
         }
 
         String notice;
-        if (inv.getStatus() == InvoiceStatus.PAID) {
+        if (inv.getInvoiceType() == InvoiceType.MEDICINE) {
+            notice = inv.getStatus() == InvoiceStatus.PAID
+                    ? "Hóa đơn tiền thuốc kê đơn đã thanh toán thành công. Quý khách có thể tải hóa đơn PDF và nhận thuốc tại quầy dược."
+                    : "Hóa đơn tiền thuốc kê đơn theo bệnh án. Quý khách có thể thanh toán trực tuyến (VietQR / VNPay / MoMo) hoặc thanh toán tiền mặt tại quầy.";
+        } else if (inv.getStatus() == InvoiceStatus.PAID) {
             notice = "Hóa đơn đã thanh toán thành công và lịch hẹn đã được xác nhận. Tài khoản bệnh nhân đã sẵn sàng để đăng nhập.";
         } else if (inv.getStatus() == InvoiceStatus.CANCELLED || a.getStatus() == AppointmentStatus.EXPIRED_CANCELLED) {
             notice = "Lịch hẹn đã hết hạn thanh toán và bị hủy tự động. Khung giờ đã được giải phóng.";
@@ -179,10 +188,16 @@ public class PublicBookingService {
                 .appointmentId(a.getId())
                 .bookingCode(a.getBookingCode())
                 .invoiceCode(inv.getInvoiceCode())
+                .invoiceType(inv.getInvoiceType())
+                .medicalRecordId(inv.getMedicalRecord() != null ? inv.getMedicalRecord().getId() : null)
                 .appointmentStatus(a.getStatus())
                 .invoiceStatus(inv.getStatus())
                 .bookingType(a.getBookingType())
                 .paymentMethod(inv.getPaymentMethod())
+                .paymentGateway(inv.getPaymentGateway())
+                .gatewayTxnRef(inv.getGatewayTxnRef())
+                .consultationFee(inv.getConsultationFee())
+                .medicineFee(inv.getMedicineFee())
                 .amount(inv.getAmount())
                 .specialtyId(a.getSpecialty() != null ? a.getSpecialty().getId() : null)
                 .specialtyName(a.getSpecialty() != null ? a.getSpecialty().getName() : null)

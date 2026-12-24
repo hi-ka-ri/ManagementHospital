@@ -4,13 +4,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ra.demo.model.dto.request.PublicAiTriageRequest;
 import ra.demo.model.dto.request.PublicBookingRequest;
 import ra.demo.model.dto.response.*;
 import ra.demo.service.PaymentService;
+import ra.demo.service.PdfInvoiceService;
 import ra.demo.service.PublicAiTriageService;
 import ra.demo.service.PublicBookingService;
 import ra.demo.service.PublicClinicService;
@@ -28,6 +32,7 @@ public class PublicClinicController {
     private final PublicAiTriageService publicAiTriageService;
     private final PublicBookingService publicBookingService;
     private final PaymentService paymentService;
+    private final PdfInvoiceService pdfInvoiceService;
 
     @GetMapping("/clinic-info")
     public ResponseEntity<ApiDataResponse<ClinicInfoResponse>> getClinicInfo() {
@@ -128,6 +133,95 @@ public class PublicClinicController {
                 result,
                 200
         ));
+    }
+
+    /** Tạo liên kết VNPay Sandbox ký HMAC-SHA512 */
+    @PostMapping("/payments/vnpay/create/{invoiceCode}")
+    public ResponseEntity<ApiDataResponse<GatewayCheckoutResponse>> createVnPayCheckout(
+            @PathVariable String invoiceCode,
+            HttpServletRequest httpRequest
+    ) {
+        GatewayCheckoutResponse checkout = paymentService.createVnPaySandboxCheckout(invoiceCode, resolveClientIp(httpRequest));
+        return ResponseEntity.ok(ApiDataResponse.success(
+                "Tạo phiên thanh toán VNPay Sandbox (HMAC-SHA512) thành công",
+                checkout,
+                200
+        ));
+    }
+
+    /** Webhook / IPN VNPay (POST JSON & GET query params chuẩn VNPay) xác thực chữ ký HMAC-SHA512 */
+    @PostMapping("/payments/vnpay/ipn")
+    public ResponseEntity<ApiDataResponse<PublicBookingResponse>> vnpayIpnPost(
+            @RequestBody Map<String, String> params
+    ) {
+        PublicBookingResponse result = paymentService.confirmVnPayIpn(params);
+        return ResponseEntity.ok(ApiDataResponse.success(
+                "Xác thực chữ ký VNPay IPN và thanh toán thành công",
+                result,
+                200
+        ));
+    }
+
+    @GetMapping("/payments/vnpay/ipn")
+    public ResponseEntity<ApiDataResponse<PublicBookingResponse>> vnpayIpnGet(
+            @RequestParam Map<String, String> params
+    ) {
+        PublicBookingResponse result = paymentService.confirmVnPayIpn(params);
+        return ResponseEntity.ok(ApiDataResponse.success(
+                "Xác thực chữ ký VNPay IPN và thanh toán thành công",
+                result,
+                200
+        ));
+    }
+
+    /** Tạo phiên thanh toán MoMo Sandbox ký HMAC-SHA256 */
+    @PostMapping("/payments/momo/create/{invoiceCode}")
+    public ResponseEntity<ApiDataResponse<GatewayCheckoutResponse>> createMoMoCheckout(
+            @PathVariable String invoiceCode
+    ) {
+        GatewayCheckoutResponse checkout = paymentService.createMoMoSandboxCheckout(invoiceCode);
+        return ResponseEntity.ok(ApiDataResponse.success(
+                "Tạo phiên thanh toán MoMo Sandbox (HMAC-SHA256) thành công",
+                checkout,
+                200
+        ));
+    }
+
+    /** Webhook / IPN MoMo xác thực chữ ký HMAC-SHA256 và cập nhật PAID */
+    @PostMapping("/payments/momo/ipn")
+    public ResponseEntity<ApiDataResponse<PublicBookingResponse>> momoIpn(
+            @RequestBody Map<String, String> payload
+    ) {
+        PublicBookingResponse result = paymentService.confirmMoMoIpn(payload);
+        return ResponseEntity.ok(ApiDataResponse.success(
+                "Xác thực chữ ký MoMo IPN và thanh toán thành công",
+                result,
+                200
+        ));
+    }
+
+    /** Xuất hóa đơn PDF chuẩn font tiếng Việt */
+    @GetMapping("/invoices/{invoiceCode}/pdf")
+    public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable String invoiceCode) {
+        byte[] pdf = pdfInvoiceService.generateInvoicePdf(invoiceCode, null);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("HoaDon-" + invoiceCode.replaceAll("[^A-Za-z0-9_-]", "") + ".pdf")
+                .build());
+        return ResponseEntity.ok().headers(headers).body(pdf);
+    }
+
+    /** Xuất hóa đơn tổng hợp PDF (Phí khám + Tiền thuốc) cho một lịch khám */
+    @GetMapping("/appointments/{appointmentId}/combined-invoice-pdf")
+    public ResponseEntity<byte[]> downloadCombinedInvoicePdf(@PathVariable Long appointmentId) {
+        byte[] pdf = pdfInvoiceService.generateCombinedAppointmentPdf(appointmentId, null);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("HoaDonTongHop-" + appointmentId + ".pdf")
+                .build());
+        return ResponseEntity.ok().headers(headers).body(pdf);
     }
 
     private String resolveClientIp(HttpServletRequest request) {

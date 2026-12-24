@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, CalendarCheck, FileText,
   Home, User, LogOut, ClipboardPlus, ClipboardList,
-  ScrollText, Star, MessageSquare, Package, Banknote, Stethoscope, HeartPulse
+  ScrollText, Star, MessageSquare, Package, Banknote, Stethoscope, HeartPulse, CalendarClock
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -13,8 +13,9 @@ const adminNav: NavItem[] = [
   { to: '/admin/dashboard',    icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
   { to: '/staff/counter',      icon: <Banknote size={18} />,        label: 'Tiếp đón & Thu ngân' },
   { to: '/admin/users',        icon: <Users size={18} />,           label: 'Quản lý người dùng' },
+  { to: '/admin/schedules',    icon: <CalendarClock size={18} />,   label: 'Ca làm việc bác sĩ' },
   { to: '/admin/appointments', icon: <CalendarCheck size={18} />,   label: 'Quản lý lịch hẹn' },
-  { to: '/admin/medicines',    icon: <Package size={18} />,         label: 'Quản lý kho thuốc' },
+  { to: '/admin/medicines',    icon: <Package size={18} />,         label: 'Kho thuốc (FEFO)' },
   { to: '/admin/records',      icon: <FileText size={18} />,        label: 'Hồ sơ bệnh án' },
   { to: '/admin/reviews',      icon: <Star size={18} />,            label: 'Đánh giá' },
   { to: '/admin/audit-logs',   icon: <ScrollText size={18} />,      label: 'Audit Log' },
@@ -26,9 +27,15 @@ const receptionistNav: NavItem[] = [
   { to: '/profile',       icon: <User size={18} />,     label: 'Hồ sơ cá nhân' },
 ];
 
+const pharmacistNav: NavItem[] = [
+  { to: '/staff/inventory', icon: <Package size={18} />, label: 'Kho thuốc (FEFO)' },
+  { to: '/profile',         icon: <User size={18} />,    label: 'Hồ sơ cá nhân' },
+];
+
 const doctorNav: NavItem[] = [
   { to: '/doctor/dashboard',       icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
   { to: '/doctor/exams',           icon: <Stethoscope size={18} />,     label: 'Khám & Ghi nhận xét' },
+  { to: '/doctor/schedule',        icon: <CalendarClock size={18} />,   label: 'Ca làm việc & Ngày nghỉ' },
   { to: '/doctor/appointments',    icon: <CalendarCheck size={18} />,   label: 'Lịch hẹn của tôi' },
   { to: '/doctor/patients',        icon: <Users size={18} />,           label: 'Danh sách bệnh nhân' },
   { to: '/doctor/records/upload',  icon: <ClipboardPlus size={18} />,   label: 'Tạo hồ sơ bệnh án' },
@@ -55,6 +62,7 @@ const Sidebar: React.FC<{ collapsed?: boolean }> = ({ collapsed }) => {
   const navItems =
     user?.role === 'ADMIN'        ? adminNav :
     user?.role === 'RECEPTIONIST' ? receptionistNav :
+    user?.role === 'PHARMACIST'   ? pharmacistNav :
     user?.role === 'DOCTOR'       ? doctorNav :
     patientNav;
 

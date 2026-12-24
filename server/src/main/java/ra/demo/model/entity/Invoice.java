@@ -3,12 +3,16 @@ package ra.demo.model.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import ra.demo.model.enums.InvoiceStatus;
+import ra.demo.model.enums.InvoiceType;
+import ra.demo.model.enums.PaymentGateway;
 import ra.demo.model.enums.PaymentMethod;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "invoices")
+@Table(name = "invoices", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_invoices_appointment_type", columnNames = {"appointment_id", "invoice_type"})
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -22,9 +26,26 @@ public class Invoice {
     @Column(name = "invoice_code", nullable = false, unique = true, length = 40)
     private String invoiceCode;
 
-    @OneToOne(optional = false)
-    @JoinColumn(name = "appointment_id", nullable = false, unique = true)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "appointment_id", nullable = false)
     private Appointment appointment;
+
+    @ManyToOne(optional = true)
+    @JoinColumn(name = "medical_record_id")
+    private MedicalRecord medicalRecord;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "invoice_type", nullable = false)
+    @Builder.Default
+    private InvoiceType invoiceType = InvoiceType.CONSULTATION;
+
+    @Column(name = "consultation_fee", nullable = false)
+    @Builder.Default
+    private Double consultationFee = 0.0;
+
+    @Column(name = "medicine_fee", nullable = false)
+    @Builder.Default
+    private Double medicineFee = 0.0;
 
     @Column(nullable = false)
     private Double amount;
@@ -32,6 +53,13 @@ public class Invoice {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", nullable = false)
     private PaymentMethod paymentMethod;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_gateway")
+    private PaymentGateway paymentGateway;
+
+    @Column(name = "gateway_txn_ref", length = 120)
+    private String gatewayTxnRef;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

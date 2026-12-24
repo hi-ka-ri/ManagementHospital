@@ -55,6 +55,9 @@ public class MedicineServiceImpl implements MedicineService {
         existing.setUnit(m.getUnit().trim());
         existing.setQuantity(m.getQuantity());
         existing.setPrice(m.getPrice());
+        if (m.getMinStock() > 0) {
+            existing.setMinStock(m.getMinStock());
+        }
         return repository.save(existing);
     }
 

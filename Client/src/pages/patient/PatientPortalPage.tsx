@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   UserCheck, Activity, HeartPulse, Thermometer, Wind, Scale,
-  Stethoscope, Pill, Bot, Loader2, CalendarClock, DoorOpen, ClipboardCheck
+  Stethoscope, Pill, Bot, Loader2, CalendarClock, DoorOpen, ClipboardCheck, FileDown, CreditCard
 } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import { patientPortalApi } from '../../services/api';
 import type { PatientPortalOverview } from '../../types';
+import { triggerBlobDownload } from '../../utils/pdfDownload';
+
+const fmtVnd = (n?: number) =>
+  typeof n === 'number' ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n) : '—';
 
 const PatientPortalPage: React.FC = () => {
   const [overview, setOverview] = useState<PatientPortalOverview | null>(null);
@@ -33,6 +38,24 @@ const PatientPortalPage: React.FC = () => {
       mounted = false;
     };
   }, []);
+
+  const handleDownloadInvoicePdf = async (invoiceCode: string) => {
+    try {
+      const res = await patientPortalApi.downloadInvoicePdf(invoiceCode);
+      triggerBlobDownload(res, `HoaDon-${invoiceCode}.pdf`);
+    } catch {
+      setError('Không thể tải file PDF hóa đơn lúc này.');
+    }
+  };
+
+  const handleDownloadCombinedPdf = async (appointmentId: number) => {
+    try {
+      const res = await patientPortalApi.downloadCombinedInvoicePdf(appointmentId);
+      triggerBlobDownload(res, `HoaDonTongHop-${appointmentId}.pdf`);
+    } catch {
+      setError('Không thể tải file PDF hóa đơn tổng hợp lúc này.');
+    }
+  };
 
   const handleExplainPrescription = async (recordId: number) => {
     setExplainingId(recordId);
@@ -161,11 +184,58 @@ const PatientPortalPage: React.FC = () => {
                       </strong>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge status={visit.appointmentStatus} />
                     {visit.invoiceStatus && <Badge status={visit.invoiceStatus} />}
+                    {visit.invoiceCode && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadInvoicePdf(visit.invoiceCode!)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 rounded-lg"
+                      >
+                        <FileDown size={13} /> PDF Phí khám
+                      </button>
+                    )}
                   </div>
                 </div>
+
+                {/* Medicine invoice bar (if doctor prescribed medicines) */}
+                {visit.medicineInvoiceCode && (
+                  <div className="px-6 py-3 bg-indigo-50/60 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-indigo-900">Hóa đơn tiền thuốc:</span>
+                      <code className="bg-white px-2 py-0.5 rounded border border-indigo-200 font-semibold text-indigo-700">
+                        {visit.medicineInvoiceCode}
+                      </code>
+                      <strong className="text-gray-900">{fmtVnd(visit.medicineInvoiceAmount)}</strong>
+                      {visit.medicineInvoiceStatus && <Badge status={visit.medicineInvoiceStatus} />}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {visit.medicineInvoiceStatus === 'UNPAID' && (
+                        <Link
+                          to={`/booking/${encodeURIComponent(visit.medicineInvoiceCode)}`}
+                          className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg no-underline"
+                        >
+                          <CreditCard size={13} /> Thanh toán ngay
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadInvoicePdf(visit.medicineInvoiceCode!)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg"
+                      >
+                        <FileDown size={13} /> PDF thuốc
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadCombinedPdf(visit.appointmentId)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg"
+                      >
+                        <FileDown size={13} /> PDF Tổng hợp (Khám + Thuốc)
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="p-6 space-y-5">
                   {visit.symptomDescription && (

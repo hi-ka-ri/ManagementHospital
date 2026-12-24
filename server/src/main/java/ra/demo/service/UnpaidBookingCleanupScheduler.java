@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ra.demo.model.entity.Appointment;
 import ra.demo.model.enums.AppointmentStatus;
 import ra.demo.model.enums.InvoiceStatus;
+import ra.demo.model.enums.InvoiceType;
 import ra.demo.repository.AppointmentRepository;
 import ra.demo.repository.InvoiceRepository;
 
@@ -43,12 +44,13 @@ public class UnpaidBookingCleanupScheduler {
             appointment.setStatus(AppointmentStatus.EXPIRED_CANCELLED);
             appointmentRepository.save(appointment);
 
-            invoiceRepository.findByAppointmentId(appointment.getId()).ifPresent(invoice -> {
-                if (invoice.getStatus() == InvoiceStatus.UNPAID) {
-                    invoice.setStatus(InvoiceStatus.CANCELLED);
-                    invoiceRepository.save(invoice);
-                }
-            });
+            invoiceRepository.findByAppointmentIdAndInvoiceType(appointment.getId(), InvoiceType.CONSULTATION)
+                    .ifPresent(invoice -> {
+                        if (invoice.getStatus() == InvoiceStatus.UNPAID) {
+                            invoice.setStatus(InvoiceStatus.CANCELLED);
+                            invoiceRepository.save(invoice);
+                        }
+                    });
             count++;
         }
 

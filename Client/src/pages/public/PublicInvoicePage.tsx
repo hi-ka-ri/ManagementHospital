@@ -2,12 +2,13 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   CheckCircle2, Clock, Copy, Check, QrCode, Banknote,
-  Loader2, Search, KeyRound, LogIn, AlertTriangle
+  Loader2, Search, KeyRound, LogIn, AlertTriangle, FileDown, ShieldCheck
 } from 'lucide-react';
 import PublicHeader from '../../components/Layout/PublicHeader';
 import Badge from '../../components/common/Badge';
 import { publicApi } from '../../services/api';
-import type { PublicBookingResponse } from '../../types';
+import type { GatewayCheckoutResponse, PublicBookingResponse } from '../../types';
+import { triggerBlobDownload } from '../../utils/pdfDownload';
 
 const fmtVnd = (n?: number) =>
   typeof n === 'number' ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n) : '—';
@@ -24,6 +25,8 @@ const PublicInvoicePage: React.FC = () => {
   const [booking, setBooking] = useState<PublicBookingResponse | null>(initialBooking);
   const [loading, setLoading] = useState(!initialBooking && !!code && code !== 'lookup');
   const [confirming, setConfirming] = useState(false);
+  const [gatewayLoading, setGatewayLoading] = useState<'VNPAY' | 'MOMO' | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [apiError, setApiError] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -88,6 +91,42 @@ const PublicInvoicePage: React.FC = () => {
       setApiError(apiErr.response?.data?.message || 'Xác nhận thanh toán thất bại.');
     } finally {
       setConfirming(false);
+    }
+  };
+
+  const handleSandboxGatewayPay = async (gateway: 'VNPAY' | 'MOMO') => {
+    if (!booking) return;
+    setGatewayLoading(gateway);
+    setApiError('');
+    try {
+      const checkoutRes =
+        gateway === 'VNPAY'
+          ? await publicApi.createVnPayCheckout(booking.invoiceCode)
+          : await publicApi.createMoMoCheckout(booking.invoiceCode);
+      const checkout: GatewayCheckoutResponse = checkoutRes.data?.data ?? checkoutRes.data;
+      const ipnRes =
+        gateway === 'VNPAY'
+          ? await publicApi.confirmVnPayIpn(checkout.sandboxIpnPayload)
+          : await publicApi.confirmMoMoIpn(checkout.sandboxIpnPayload);
+      setBooking(ipnRes.data?.data ?? ipnRes.data);
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      setApiError(apiErr.response?.data?.message || `Thanh toán ${gateway} Sandbox thất bại.`);
+    } finally {
+      setGatewayLoading(null);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!booking) return;
+    setDownloadingPdf(true);
+    try {
+      const res = await publicApi.downloadInvoicePdf(booking.invoiceCode);
+      triggerBlobDownload(res, `HoaDon-${booking.invoiceCode}.pdf`);
+    } catch {
+      setApiError('Không thể tải file PDF hóa đơn lúc này.');
+    } finally {
+      setDownloadingPdf(false);
     }
   };
 
@@ -163,7 +202,14 @@ const PublicInvoicePage: React.FC = () => {
             <div className="lg:col-span-7 bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-4">
               <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
                 <div>
-                  <div className="text-xs text-gray-500">Mã đặt lịch</div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-500">Mã đặt lịch</span>
+                    {booking.invoiceType === 'MEDICINE' && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">
+                        Hóa đơn tiền thuốc
+                      </span>
+                    )}
+                  </div>
                   <div className="text-xl font-extrabold text-blue-700 font-mono">{booking.bookingCode}</div>
                   <div className="text-xs text-gray-500 mt-0.5">Hóa đơn: <code className="font-semibold text-gray-800">{booking.invoiceCode}</code></div>
                 </div>
@@ -205,6 +251,19 @@ const PublicInvoicePage: React.FC = () => {
               <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
                 <span className="text-sm text-gray-600">Số tiền thanh toán</span>
                 <span className="text-xl font-extrabold text-blue-700">{fmtVnd(booking.amount)}</span>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  id="download-invoice-pdf-btn"
+                  disabled={downloadingPdf}
+                  onClick={handleDownloadPdf}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold rounded-xl transition-colors disabled:opacity-60"
+                >
+                  {downloadingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
+                  Tải hóa đơn PDF (Tiếng Việt)
+                </button>
               </div>
 
               {booking.notice && (
@@ -273,11 +332,11 @@ const PublicInvoicePage: React.FC = () => {
                 </div>
               )}
 
-              {/* CASE 2: ONLINE QR UNPAID */}
-              {booking.invoiceStatus === 'UNPAID' && booking.bookingType === 'ONLINE' && (
+              {/* CASE 2: ONLINE QR / MEDICINE UNPAID */}
+              {booking.invoiceStatus === 'UNPAID' && (booking.bookingType === 'ONLINE' || booking.invoiceType === 'MEDICINE') && (
                 <div className="bg-white border border-blue-200 rounded-2xl shadow-sm p-6 space-y-4 text-center">
                   <div className="flex items-center justify-center gap-2 text-blue-700 font-bold text-sm">
-                    <QrCode size={18} /> Quét mã VietQR để thanh toán
+                    <QrCode size={18} /> Quét mã VietQR hoặc Cổng thanh toán Sandbox
                   </div>
 
                   {secondsLeft !== null && (
@@ -314,20 +373,41 @@ const PublicInvoicePage: React.FC = () => {
                     </div>
                   )}
 
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={!!gatewayLoading || confirming || secondsLeft === 0}
+                      onClick={() => handleSandboxGatewayPay('VNPAY')}
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl disabled:opacity-60"
+                    >
+                      {gatewayLoading === 'VNPAY' ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                      VNPay Sandbox (HMAC)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!!gatewayLoading || confirming || secondsLeft === 0}
+                      onClick={() => handleSandboxGatewayPay('MOMO')}
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold rounded-xl disabled:opacity-60"
+                    >
+                      {gatewayLoading === 'MOMO' ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                      MoMo Sandbox (HMAC)
+                    </button>
+                  </div>
+
                   <button
                     type="button"
                     id="demo-confirm-qr-btn"
-                    disabled={confirming || secondsLeft === 0}
+                    disabled={confirming || !!gatewayLoading || secondsLeft === 0}
                     onClick={handleConfirmDemoQr}
                     className="w-full inline-flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-60"
                   >
-                    {confirming ? <><Loader2 size={16} className="animate-spin" /> Đang xác nhận...</> : 'Giả lập thanh toán thành công (Demo)'}
+                    {confirming ? <><Loader2 size={16} className="animate-spin" /> Đang xác nhận...</> : 'Giả lập thanh toán QR thành công (Demo)'}
                   </button>
                 </div>
               )}
 
               {/* CASE 3: COUNTER CASH UNPAID */}
-              {booking.invoiceStatus === 'UNPAID' && booking.bookingType === 'AT_COUNTER' && (
+              {booking.invoiceStatus === 'UNPAID' && booking.bookingType === 'AT_COUNTER' && booking.invoiceType !== 'MEDICINE' && (
                 <div className="bg-white border border-orange-200 rounded-2xl shadow-sm p-6 space-y-4 text-center">
                   <div className="flex items-center justify-center gap-2 text-orange-700 font-bold text-sm">
                     <Banknote size={18} /> Phiếu hẹn Thanh toán Tiền mặt Tại quầy

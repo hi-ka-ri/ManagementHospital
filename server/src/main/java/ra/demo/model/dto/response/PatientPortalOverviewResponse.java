@@ -44,6 +44,10 @@ public class PatientPortalOverviewResponse {
         private InvoiceStatus invoiceStatus;
         private PaymentMethod paymentMethod;
         private LocalDateTime paidAt;
+        private String medicineInvoiceCode;
+        private Double medicineInvoiceAmount;
+        private InvoiceStatus medicineInvoiceStatus;
+        private LocalDateTime medicineInvoicePaidAt;
         private MedicalRecordResponse medicalRecord;
     }
 }

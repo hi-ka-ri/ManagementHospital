@@ -49,5 +49,10 @@ class FlywaySchemaValidationTest {
         assertTrue(tables.contains("doctor_profiles"));
         assertTrue(tables.contains("patient_profiles"));
         assertTrue(tables.contains("invoices"));
+        assertTrue(tables.contains("doctor_schedules"));
+        assertTrue(tables.contains("doctor_leaves"));
+        assertTrue(tables.contains("suppliers"));
+        assertTrue(tables.contains("medicine_batches"));
+        assertTrue(tables.contains("stock_transactions"));
     }
 }

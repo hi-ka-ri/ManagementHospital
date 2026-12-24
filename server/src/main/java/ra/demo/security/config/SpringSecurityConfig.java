@@ -54,6 +54,9 @@ public class SpringSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/**", "/api/v1/doctors/**").permitAll()
                         // Quầy lễ tân & thu ngân
                         .requestMatchers("/api/v1/staff/counter/**").hasAnyRole("RECEPTIONIST", "ADMIN")
+                        // Kho thuốc theo lô / FEFO / Nhà cung cấp (Admin & Dược sĩ)
+                        .requestMatchers("/api/v1/staff/inventory/**").hasAnyRole("ADMIN", "PHARMACIST")
+                        .requestMatchers("/api/v1/admin/medicines/**").hasAnyRole("ADMIN", "PHARMACIST")
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("ADMIN", "DOCTOR", "RECEPTIONIST", "PHARMACIST")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/doctor/**").hasRole("DOCTOR")

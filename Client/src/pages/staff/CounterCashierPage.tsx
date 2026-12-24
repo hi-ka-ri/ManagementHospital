@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  Search, Banknote, CheckCircle2, Loader2, Copy, Check, KeyRound, RefreshCw
+  Search, Banknote, CheckCircle2, Loader2, Copy, Check, KeyRound, RefreshCw, FileDown
 } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import Modal from '../../components/common/Modal';
@@ -8,6 +8,7 @@ import { staffCounterApi } from '../../services/api';
 import type { PublicBookingResponse } from '../../types';
 import { useToast } from '../../hooks/useToast';
 import ToastContainer from '../../components/common/Toast';
+import { triggerBlobDownload } from '../../utils/pdfDownload';
 
 const fmtVnd = (n?: number) =>
   typeof n === 'number' ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n) : '—';
@@ -42,22 +43,32 @@ const CounterCashierPage: React.FC = () => {
   }, [loadBookings]);
 
   const handleConfirmCash = async (b: PublicBookingResponse) => {
-    if (!window.confirm(`Xác nhận đã thu ${fmtVnd(b.amount)} tiền mặt cho phiếu ${b.bookingCode} (${b.guestFullName})?`)) {
+    const label = b.invoiceType === 'MEDICINE' ? `hóa đơn tiền thuốc ${b.invoiceCode}` : `phiếu ${b.bookingCode}`;
+    if (!window.confirm(`Xác nhận đã thu ${fmtVnd(b.amount)} tiền mặt cho ${label} (${b.guestFullName})?`)) {
       return;
     }
-    setConfirmingCode(b.bookingCode);
+    setConfirmingCode(b.invoiceCode);
     try {
-      const res = await staffCounterApi.confirmCashPayment(b.bookingCode);
+      const res = await staffCounterApi.confirmCashPayment(b.invoiceCode);
       const confirmed: PublicBookingResponse = res.data?.data ?? res.data;
       setConfirmedReceipt(confirmed);
       setCopiedPwd(false);
-      addToast('Xác nhận thu tiền mặt & cấp tài khoản bệnh nhân thành công!', 'success');
+      addToast('Xác nhận thu tiền mặt thành công!', 'success');
       loadBookings();
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
       addToast(apiErr.response?.data?.message || 'Xác nhận thu tiền thất bại', 'error');
     } finally {
       setConfirmingCode(null);
+    }
+  };
+
+  const handleDownloadPdf = async (invoiceCode: string) => {
+    try {
+      const res = await staffCounterApi.downloadInvoicePdf(invoiceCode);
+      triggerBlobDownload(res, `HoaDon-${invoiceCode}.pdf`);
+    } catch {
+      addToast('Không thể tải hóa đơn PDF', 'error');
     }
   };
 
@@ -143,7 +154,14 @@ const CounterCashierPage: React.FC = () => {
                 {bookings.map((b) => (
                   <tr key={b.invoiceCode} className="border-t border-gray-100 hover:bg-gray-50/50">
                     <td className="px-4 py-3">
-                      <div className="font-mono font-bold text-blue-700 text-xs">{b.bookingCode}</div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-blue-700 text-xs">{b.bookingCode}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                          b.invoiceType === 'MEDICINE' ? 'bg-indigo-100 text-indigo-700' : 'bg-blue-50 text-blue-700'
+                        }`}>
+                          {b.invoiceType === 'MEDICINE' ? 'Tiền thuốc' : 'Phí khám'}
+                        </span>
+                      </div>
                       <div className="font-mono text-[11px] text-gray-500">{b.invoiceCode}</div>
                     </td>
                     <td className="px-4 py-3">
@@ -170,27 +188,37 @@ const CounterCashierPage: React.FC = () => {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {b.invoiceStatus === 'UNPAID' ? (
+                      <div className="inline-flex items-center gap-2">
+                        {b.invoiceStatus === 'UNPAID' ? (
+                          <button
+                            type="button"
+                            id={`confirm-cash-${b.invoiceCode}`}
+                            disabled={confirmingCode === b.invoiceCode}
+                            onClick={() => handleConfirmCash(b)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
+                          >
+                            {confirmingCode === b.invoiceCode ? (
+                              <><Loader2 size={14} className="animate-spin" /> Đang xử lý...</>
+                            ) : (
+                              <><Banknote size={14} /> Thu tiền mặt</>
+                            )}
+                          </button>
+                        ) : b.invoiceStatus === 'PAID' ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 size={14} /> Đã thu {b.confirmedByName ? `(${b.confirmedByName})` : ''}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-400">Đã hủy</span>
+                        )}
                         <button
                           type="button"
-                          id={`confirm-cash-${b.bookingCode}`}
-                          disabled={confirmingCode === b.bookingCode}
-                          onClick={() => handleConfirmCash(b)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
+                          onClick={() => handleDownloadPdf(b.invoiceCode)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-lg"
+                          title="Tải hóa đơn PDF"
                         >
-                          {confirmingCode === b.bookingCode ? (
-                            <><Loader2 size={14} className="animate-spin" /> Đang xử lý...</>
-                          ) : (
-                            <><Banknote size={14} /> Xác nhận đã thu tiền mặt</>
-                          )}
+                          <FileDown size={13} /> PDF
                         </button>
-                      ) : b.invoiceStatus === 'PAID' ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                          <CheckCircle2 size={14} /> Đã thu {b.confirmedByName ? `(${b.confirmedByName})` : ''}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-gray-400">Đã hủy</span>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -256,6 +284,13 @@ const CounterCashierPage: React.FC = () => {
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => handleDownloadPdf(confirmedReceipt.invoiceCode)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 border border-blue-200 bg-blue-50 text-blue-700 text-sm font-semibold rounded-lg hover:bg-blue-100"
+              >
+                <FileDown size={15} /> Tải hóa đơn PDF
+              </button>
               <button
                 type="button"
                 onClick={() => window.print()}

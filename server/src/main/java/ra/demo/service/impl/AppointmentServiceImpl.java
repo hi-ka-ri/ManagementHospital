@@ -23,6 +23,7 @@ import ra.demo.repository.AppointmentRepository;
 import ra.demo.repository.MedicalRecordRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.AppointmentService;
+import ra.demo.service.DoctorScheduleService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -45,6 +46,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final AppointmentRepository repo;
     private final UserRepository userRepo;
     private final MedicalRecordRepository medicalRecordRepo;
+    private final DoctorScheduleService doctorScheduleService;
 
     @Override
     @Transactional
@@ -61,6 +63,11 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         if (!doctor.isActive()) {
             throw new ApiException("Bác sĩ hiện không hoạt động");
+        }
+
+        if (doctorScheduleService != null
+                && !doctorScheduleService.isSlotAllowedByDoctorSchedule(doctor.getId(), r.getAppointmentTime())) {
+            throw new ApiException("Khung giờ này không nằm trong ca làm việc khả dụng hoặc bác sĩ đang nghỉ phép");
         }
 
         // Acquire pessimistic locks in deterministic ascending user ID order to prevent double-booking & deadlocks

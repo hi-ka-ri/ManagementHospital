@@ -48,6 +48,7 @@ const LoginPage: React.FC = () => {
       const role = payload?.role;
       if (role === 'ADMIN') navigate('/admin/dashboard');
       else if (role === 'RECEPTIONIST') navigate('/staff/counter');
+      else if (role === 'PHARMACIST') navigate('/staff/inventory');
       else if (role === 'DOCTOR') navigate('/doctor/dashboard');
       else navigate('/patient/portal');
     } catch (err: unknown) {

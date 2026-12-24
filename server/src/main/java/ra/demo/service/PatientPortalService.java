@@ -10,6 +10,7 @@ import ra.demo.mapper.ResponseMapper;
 import ra.demo.model.dto.response.MedicalRecordResponse;
 import ra.demo.model.dto.response.PatientPortalOverviewResponse;
 import ra.demo.model.entity.*;
+import ra.demo.model.enums.InvoiceType;
 import ra.demo.repository.*;
 import ra.demo.service.ai.AiRateLimiter;
 import ra.demo.service.ai.LlmClient;
@@ -55,7 +56,14 @@ public class PatientPortalService {
         List<PatientPortalOverviewResponse.VisitItem> visits = new ArrayList<>();
 
         for (Appointment a : appointments) {
-            Optional<Invoice> invoiceOpt = invoiceRepository.findByAppointmentId(a.getId());
+            List<Invoice> apptInvoices = invoiceRepository.findByAppointmentIdOrderByCreatedAtAsc(a.getId());
+            Optional<Invoice> consultInvoiceOpt = apptInvoices.stream()
+                    .filter(inv -> inv.getInvoiceType() == InvoiceType.CONSULTATION || inv.getInvoiceType() == InvoiceType.COMBINED)
+                    .findFirst()
+                    .or(() -> apptInvoices.stream().findFirst());
+            Optional<Invoice> medInvoiceOpt = apptInvoices.stream()
+                    .filter(inv -> inv.getInvoiceType() == InvoiceType.MEDICINE)
+                    .findFirst();
             Optional<MedicalRecord> recordOpt = medicalRecordRepository.findByAppointmentId(a.getId());
 
             String roomNumber = a.getSpecialty() != null ? a.getSpecialty().getRoomNumber() : null;
@@ -76,11 +84,15 @@ public class PatientPortalService {
                     .roomNumber(roomNumber)
                     .doctorName(a.getDoctor() != null ? a.getDoctor().getFullName() : null)
                     .symptomDescription(a.getSymptomDescription())
-                    .invoiceCode(invoiceOpt.map(Invoice::getInvoiceCode).orElse(null))
-                    .invoiceAmount(invoiceOpt.map(Invoice::getAmount).orElse(null))
-                    .invoiceStatus(invoiceOpt.map(Invoice::getStatus).orElse(null))
-                    .paymentMethod(invoiceOpt.map(Invoice::getPaymentMethod).orElse(a.getPaymentMethod()))
-                    .paidAt(invoiceOpt.map(Invoice::getPaidAt).orElse(null))
+                    .invoiceCode(consultInvoiceOpt.map(Invoice::getInvoiceCode).orElse(null))
+                    .invoiceAmount(consultInvoiceOpt.map(Invoice::getAmount).orElse(null))
+                    .invoiceStatus(consultInvoiceOpt.map(Invoice::getStatus).orElse(null))
+                    .paymentMethod(consultInvoiceOpt.map(Invoice::getPaymentMethod).orElse(a.getPaymentMethod()))
+                    .paidAt(consultInvoiceOpt.map(Invoice::getPaidAt).orElse(null))
+                    .medicineInvoiceCode(medInvoiceOpt.map(Invoice::getInvoiceCode).orElse(null))
+                    .medicineInvoiceAmount(medInvoiceOpt.map(Invoice::getAmount).orElse(null))
+                    .medicineInvoiceStatus(medInvoiceOpt.map(Invoice::getStatus).orElse(null))
+                    .medicineInvoicePaidAt(medInvoiceOpt.map(Invoice::getPaidAt).orElse(null))
                     .medicalRecord(recordDto)
                     .build());
         }

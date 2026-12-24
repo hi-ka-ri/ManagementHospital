@@ -264,6 +264,10 @@ const PublicBookingPage: React.FC = () => {
                   <div className="flex items-center gap-2 text-xs text-blue-600 py-2.5">
                     <Loader2 size={15} className="animate-spin" /> Đang kiểm tra lịch trống...
                   </div>
+                ) : slots.length === 0 ? (
+                  <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                    Bác sĩ không có ca làm việc hoặc đang nghỉ phép vào ngày này. Vui lòng chọn ngày khám khác.
+                  </div>
                 ) : (
                   <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                     {slots.map((slot) => {

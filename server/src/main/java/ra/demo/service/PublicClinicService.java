@@ -49,6 +49,7 @@ public class PublicClinicService {
     private final UserRepository userRepository;
     private final AppointmentRepository appointmentRepository;
     private final ReviewRepository reviewRepository;
+    private final DoctorScheduleService doctorScheduleService;
 
     @Transactional(readOnly = true)
     public ClinicInfoResponse getClinicInfo() {
@@ -146,8 +147,9 @@ public class PublicClinicService {
                 .collect(Collectors.toSet());
 
         LocalDateTime now = LocalDateTime.now();
+        List<LocalTime> doctorShiftSlots = doctorScheduleService.generateShiftSlotsForDate(doctorId, date);
         List<AvailableSlotResponse> slots = new ArrayList<>();
-        for (LocalTime slotTime : CLINIC_30M_SLOTS) {
+        for (LocalTime slotTime : doctorShiftSlots) {
             LocalDateTime slotDateTime = LocalDateTime.of(date, slotTime);
             boolean available = slotDateTime.isAfter(now) && !occupiedTimes.contains(slotTime);
             slots.add(AvailableSlotResponse.builder()
@@ -163,6 +165,10 @@ public class PublicClinicService {
         if (time == null) return false;
         LocalTime normalized = time.withSecond(0).withNano(0);
         return CLINIC_30M_SLOTS.contains(normalized);
+    }
+
+    public boolean isValidSlotForDoctor(Long doctorId, LocalDateTime dateTime) {
+        return doctorScheduleService.isSlotAllowedByDoctorSchedule(doctorId, dateTime);
     }
 
     private PublicDoctorResponse toPublicDoctor(DoctorProfile p) {

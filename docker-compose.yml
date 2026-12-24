@@ -88,6 +88,17 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hospital.com}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      VIETQR_BANK_ID: ${VIETQR_BANK_ID:-MB}
+      VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-0901234567}
+      VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-PHONG KHAM DA KHOA MEDCARE}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-medcare-demo-webhook-secret}
+      PAYMENT_DEMO_CONFIRM_ENABLED: ${PAYMENT_DEMO_CONFIRM_ENABLED:-true}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-MEDCARE_SANDBOX}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-medcare-vnpay-sandbox-secret-key}
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost/booking}
+      MOMO_PARTNER_CODE: ${MOMO_PARTNER_CODE:-MEDCARE_MOMO}
+      MOMO_ACCESS_KEY: ${MOMO_ACCESS_KEY:-medcare-momo-access-key}
+      MOMO_SECRET_KEY: ${MOMO_SECRET_KEY:-medcare-momo-sandbox-secret-key}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
       interval: 15s

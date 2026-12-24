@@ -325,6 +325,18 @@ export const publicApi = {
   getBooking: (code: string) => api.get(`/api/v1/public/bookings/${encodeURIComponent(code)}`),
   confirmDemoQrPayment: (invoiceCode: string) =>
     api.post(`/api/v1/public/payments/qr/${encodeURIComponent(invoiceCode)}/confirm-demo`),
+  createVnPayCheckout: (invoiceCode: string) =>
+    api.post(`/api/v1/public/payments/vnpay/create/${encodeURIComponent(invoiceCode)}`),
+  confirmVnPayIpn: (payload: Record<string, string>) =>
+    api.post('/api/v1/public/payments/vnpay/ipn', payload),
+  createMoMoCheckout: (invoiceCode: string) =>
+    api.post(`/api/v1/public/payments/momo/create/${encodeURIComponent(invoiceCode)}`),
+  confirmMoMoIpn: (payload: Record<string, string>) =>
+    api.post('/api/v1/public/payments/momo/ipn', payload),
+  downloadInvoicePdf: (invoiceCode: string) =>
+    api.get(`/api/v1/public/invoices/${encodeURIComponent(invoiceCode)}/pdf`, { responseType: 'blob' }),
+  downloadCombinedInvoicePdf: (appointmentId: number) =>
+    api.get(`/api/v1/public/appointments/${appointmentId}/combined-invoice-pdf`, { responseType: 'blob' }),
 };
 
 // ========== STAFF COUNTER (RECEPTIONIST / ADMIN) ==========
@@ -333,6 +345,42 @@ export const staffCounterApi = {
     api.get('/api/v1/staff/counter/bookings', { params }),
   confirmCashPayment: (code: string) =>
     api.post(`/api/v1/staff/counter/bookings/${encodeURIComponent(code)}/confirm-cash`),
+  downloadInvoicePdf: (invoiceCode: string) =>
+    api.get(`/api/v1/staff/counter/invoices/${encodeURIComponent(invoiceCode)}/pdf`, { responseType: 'blob' }),
+  downloadCombinedInvoicePdf: (appointmentId: number) =>
+    api.get(`/api/v1/staff/counter/appointments/${appointmentId}/combined-invoice-pdf`, { responseType: 'blob' }),
+};
+
+// ========== DOCTOR SCHEDULES & LEAVES (F05) ==========
+export const doctorScheduleApi = {
+  getMySchedules: () => api.get('/api/v1/doctor/schedule'),
+  saveMySchedules: (shifts: object[]) => api.put('/api/v1/doctor/schedule', shifts),
+  getMyLeaves: () => api.get('/api/v1/doctor/leaves'),
+  addMyLeave: (data: object) => api.post('/api/v1/doctor/leaves', data),
+  deleteMyLeave: (leaveId: number) => api.delete(`/api/v1/doctor/leaves/${leaveId}`),
+  getDoctorSchedules: (doctorId: number) => api.get(`/api/v1/admin/doctors/${doctorId}/schedule`),
+  saveDoctorSchedules: (doctorId: number, shifts: object[]) =>
+    api.put(`/api/v1/admin/doctors/${doctorId}/schedule`, shifts),
+  getDoctorLeaves: (doctorId: number) => api.get(`/api/v1/admin/doctors/${doctorId}/leaves`),
+  addDoctorLeave: (doctorId: number, data: object) =>
+    api.post(`/api/v1/admin/doctors/${doctorId}/leaves`, data),
+  deleteDoctorLeave: (doctorId: number, leaveId: number) =>
+    api.delete(`/api/v1/admin/doctors/${doctorId}/leaves/${leaveId}`),
+};
+
+// ========== INVENTORY — SUPPLIERS, BATCHES (FEFO) & ALERTS (F08) ==========
+export const inventoryApi = {
+  getSuppliers: () => api.get('/api/v1/staff/inventory/suppliers'),
+  createSupplier: (data: object) => api.post('/api/v1/staff/inventory/suppliers', data),
+  updateSupplier: (id: number, data: object) => api.put(`/api/v1/staff/inventory/suppliers/${id}`, data),
+  getBatches: (medicineId?: number) =>
+    api.get('/api/v1/staff/inventory/batches', { params: medicineId ? { medicineId } : undefined }),
+  importBatch: (data: object) => api.post('/api/v1/staff/inventory/batches/import', data),
+  disposeBatch: (batchId: number, reason: string) =>
+    api.post(`/api/v1/staff/inventory/batches/${batchId}/dispose`, { reason }),
+  getAlerts: () => api.get('/api/v1/staff/inventory/alerts'),
+  getTransactions: (medicineId?: number) =>
+    api.get('/api/v1/staff/inventory/transactions', { params: medicineId ? { medicineId } : undefined }),
 };
 
 // ========== PATIENT PORTAL (AUTHENTICATED PATIENT) ==========
@@ -340,6 +388,10 @@ export const patientPortalApi = {
   getOverview: () => api.get('/api/v1/patient/portal/overview'),
   explainPrescription: (recordId: number) =>
     api.post(`/api/v1/patient/portal/records/${recordId}/explain-prescription`),
+  downloadInvoicePdf: (invoiceCode: string) =>
+    api.get(`/api/v1/patient/portal/invoices/${encodeURIComponent(invoiceCode)}/pdf`, { responseType: 'blob' }),
+  downloadCombinedInvoicePdf: (appointmentId: number) =>
+    api.get(`/api/v1/patient/portal/appointments/${appointmentId}/combined-invoice-pdf`, { responseType: 'blob' }),
 };
 
 // ========== DOCTOR EXAM & CLINICAL REVIEW ==========

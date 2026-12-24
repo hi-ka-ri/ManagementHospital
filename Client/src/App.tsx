@@ -33,6 +33,7 @@ import MedicinesPage from './pages/admin/MedicinesPage';
 import DoctorDashboard from './pages/doctor/DoctorDashboard';
 import DoctorAppointmentsPage from './pages/doctor/DoctorAppointmentsPage';
 import DoctorExamPage from './pages/doctor/DoctorExamPage';
+import DoctorSchedulePage from './pages/doctor/DoctorSchedulePage';
 import UploadRecordPage from './pages/doctor/UploadRecordPage';
 import DoctorRecordsPage from './pages/doctor/DoctorRecordsPage';
 import DoctorRecordDetailPage from './pages/doctor/DoctorRecordDetailPage';
@@ -69,17 +70,18 @@ function App() {
           <Route path="/403" element={<ErrorPage code={403} />} />
           <Route path="/404" element={<ErrorPage code={404} />} />
 
-          {/* Staff Counter (Receptionist & Admin) */}
+          {/* Staff Counter (Receptionist & Admin) & Inventory (Pharmacist & Admin) */}
           <Route
             path="/staff"
             element={
-              <ProtectedRoute allowedRoles={['RECEPTIONIST', 'ADMIN']}>
+              <ProtectedRoute allowedRoles={['RECEPTIONIST', 'PHARMACIST', 'ADMIN']}>
                 <AppLayout />
               </ProtectedRoute>
             }
           >
             <Route index element={<Navigate to="/staff/counter" replace />} />
             <Route path="counter" element={<CounterCashierPage />} />
+            <Route path="inventory" element={<MedicinesPage />} />
           </Route>
 
           {/* Admin Routes */}
@@ -94,6 +96,7 @@ function App() {
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="users" element={<UsersPage />} />
+            <Route path="schedules" element={<DoctorSchedulePage />} />
             <Route path="appointments" element={<AppointmentsAdminPage />} />
             <Route path="medicines" element={<MedicinesPage />} />
             <Route path="records" element={<RecordsAdminPage />} />
@@ -114,6 +117,7 @@ function App() {
             <Route index element={<Navigate to="/doctor/dashboard" replace />} />
             <Route path="dashboard" element={<DoctorDashboard />} />
             <Route path="exams" element={<DoctorExamPage />} />
+            <Route path="schedule" element={<DoctorSchedulePage />} />
             <Route path="appointments" element={<DoctorAppointmentsPage />} />
             <Route path="records/upload" element={<UploadRecordPage />} />
             <Route path="records" element={<DoctorRecordsPage />} />

@@ -25,7 +25,9 @@ import ra.demo.repository.MedicalRecordRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.repository.MedicineRepository;
 import ra.demo.service.CloudStorageService;
+import ra.demo.service.InventoryService;
 import ra.demo.service.MedicalRecordService;
+import ra.demo.service.PaymentService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -40,6 +42,8 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
     private final UserRepository userRepo;
     private final CloudStorageService cloudStorageService;
     private final MedicineRepository medicineRepo;
+    private final InventoryService inventoryService;
+    private final PaymentService paymentService;
 
     @Transactional
     public MedicalRecordResponse upload(MedicalRecordRequest r, MultipartFile file, String doctorUsername) {
@@ -79,17 +83,20 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
                 .createdAt(LocalDateTime.now())
                 .build();
 
-        // Process medicines
+        // Process medicines (FEFO deduction when InventoryService is wired)
         if (r.getMedicines() != null && !r.getMedicines().isEmpty()) {
             for (var medReq : r.getMedicines()) {
                 Medicine medicine = medicineRepo.findById(medReq.getMedicineId())
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thuốc với ID: " + medReq.getMedicineId()));
-                if (medicine.getQuantity() < medReq.getQuantity()) {
-                    throw new ApiException("Số lượng thuốc '" + medicine.getName() + "' trong kho không đủ (Còn lại: " + medicine.getQuantity() + " " + medicine.getUnit() + ")");
+                if (inventoryService != null) {
+                    inventoryService.deductStockFefo(medicine, medReq.getQuantity(), "APPOINTMENT", a.getId(), doctorUsername);
+                } else {
+                    if (medicine.getQuantity() < medReq.getQuantity()) {
+                        throw new ApiException("Số lượng thuốc '" + medicine.getName() + "' trong kho không đủ (Còn lại: " + medicine.getQuantity() + " " + medicine.getUnit() + ")");
+                    }
+                    medicine.setQuantity(medicine.getQuantity() - medReq.getQuantity());
+                    medicineRepo.save(medicine);
                 }
-                // Deduct stock
-                medicine.setQuantity(medicine.getQuantity() - medReq.getQuantity());
-                medicineRepo.save(medicine);
 
                 // Add relation item
                 PrescribedMedicine pm = PrescribedMedicine.builder()
@@ -103,6 +110,9 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
         }
 
         MedicalRecord saved = repo.save(record);
+        if (paymentService != null && saved.getPrescribedMedicines() != null && !saved.getPrescribedMedicines().isEmpty()) {
+            paymentService.createOrUpdateMedicineInvoice(saved);
+        }
         return ResponseMapper.toRecord(saved);
     }
 

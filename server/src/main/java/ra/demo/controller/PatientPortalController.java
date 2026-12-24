@@ -1,12 +1,16 @@
 package ra.demo.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import ra.demo.model.dto.response.ApiDataResponse;
 import ra.demo.model.dto.response.PatientPortalOverviewResponse;
 import ra.demo.service.PatientPortalService;
+import ra.demo.service.PdfInvoiceService;
 
 import java.util.Map;
 
@@ -16,6 +20,7 @@ import java.util.Map;
 public class PatientPortalController {
 
     private final PatientPortalService patientPortalService;
+    private final PdfInvoiceService pdfInvoiceService;
 
     @GetMapping("/overview")
     public ResponseEntity<ApiDataResponse<PatientPortalOverviewResponse>> getOverview(Authentication authentication) {
@@ -37,5 +42,33 @@ public class PatientPortalController {
                 Map.of("reply", explanation),
                 200
         ));
+    }
+
+    @GetMapping("/invoices/{invoiceCode}/pdf")
+    public ResponseEntity<byte[]> downloadMyInvoicePdf(
+            @PathVariable String invoiceCode,
+            Authentication authentication
+    ) {
+        byte[] pdf = pdfInvoiceService.generateInvoicePdf(invoiceCode, authentication.getName());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("HoaDon-" + invoiceCode.replaceAll("[^A-Za-z0-9_-]", "") + ".pdf")
+                .build());
+        return ResponseEntity.ok().headers(headers).body(pdf);
+    }
+
+    @GetMapping("/appointments/{appointmentId}/combined-invoice-pdf")
+    public ResponseEntity<byte[]> downloadMyCombinedInvoicePdf(
+            @PathVariable Long appointmentId,
+            Authentication authentication
+    ) {
+        byte[] pdf = pdfInvoiceService.generateCombinedAppointmentPdf(appointmentId, authentication.getName());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("HoaDonTongHop-" + appointmentId + ".pdf")
+                .build());
+        return ResponseEntity.ok().headers(headers).body(pdf);
     }
 }

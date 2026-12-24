@@ -26,4 +26,8 @@ public class Medicine {
 
     @Column(nullable = false)
     private double price; // Đơn giá
+
+    @Column(name = "min_stock", nullable = false)
+    @Builder.Default
+    private int minStock = 20; // Ngưỡng tồn kho tối thiểu cảnh báo
 }

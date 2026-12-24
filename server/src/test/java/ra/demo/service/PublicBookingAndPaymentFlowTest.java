@@ -66,7 +66,7 @@ class PublicBookingAndPaymentFlowTest {
         req.setEmail("quan@example.com");
         req.setSymptoms("Đau vùng thượng vị, ợ chua");
 
-        when(publicClinicService.isValidClinicSlot(slot.toLocalTime())).thenReturn(true);
+        when(publicClinicService.isValidSlotForDoctor(2L, slot)).thenReturn(true);
         when(specialtyRepository.findById(1L)).thenReturn(Optional.of(spec));
         when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(doctor));
         when(doctorProfileRepository.findByUserId(2L)).thenReturn(Optional.empty());
@@ -109,7 +109,7 @@ class PublicBookingAndPaymentFlowTest {
         req.setFullName("Test"); req.setPhone("0912345678"); req.setCccd("079099001234");
         req.setDateOfBirth(LocalDate.of(1995, 5, 10)); req.setGender("Nam"); req.setSymptoms("Ho");
 
-        when(publicClinicService.isValidClinicSlot(slot.toLocalTime())).thenReturn(true);
+        when(publicClinicService.isValidSlotForDoctor(2L, slot)).thenReturn(true);
         when(specialtyRepository.findById(1L)).thenReturn(Optional.of(spec));
         when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(doctor));
         when(doctorProfileRepository.findByUserId(2L)).thenReturn(Optional.empty());
@@ -165,7 +165,7 @@ class PublicBookingAndPaymentFlowTest {
 
         when(appointmentRepository.findByStatusAndPaymentExpiresAtBefore(eq(AppointmentStatus.PENDING_PAYMENT), any()))
                 .thenReturn(List.of(expired));
-        when(invoiceRepository.findByAppointmentId(99L)).thenReturn(Optional.of(unpaidInv));
+        when(invoiceRepository.findByAppointmentIdAndInvoiceType(99L, InvoiceType.CONSULTATION)).thenReturn(Optional.of(unpaidInv));
 
         int cancelled = scheduler.cancelExpiredUnpaidOnlineBookings();
 
@@ -188,6 +188,16 @@ class PublicBookingAndPaymentFlowTest {
         assertFalse(gastroRes.isEmergency());
         assertNotNull(gastroRes.getRecommendedSpecialty());
         assertEquals("TIEU_HOA", gastroRes.getRecommendedSpecialty().getCode());
+        assertTrue(gastroRes.getReply().contains("Nội Tiêu Hóa – Gan Mật"));
+        assertTrue(gastroRes.getReply().length() <= 360);
+
+        // If LLM tries to evaluate disease in detail, guard must replace it with strict concise specialty-routing message
+        when(llmClient.isConfigured()).thenReturn(true);
+        when(llmClient.generateReply(anyString(), anyString()))
+                .thenReturn("Có thể bạn bị trào ngược dạ dày thực quản hoặc viêm loét tá tràng. Bạn nên uống thuốc dạ dày trước khi ăn...");
+        PublicAiTriageResponse filteredRes = triageService.triage("đau thượng vị ợ chua", "127.0.0.1");
+        assertFalse(filteredRes.getReply().toLowerCase().contains("có thể bạn bị"));
+        assertTrue(filteredRes.getReply().contains("Nội Tiêu Hóa – Gan Mật"));
 
         PublicAiTriageResponse emergencyRes = triageService.triage("Tôi bị đau ngực dữ dội và khó thở", "127.0.0.1");
         assertTrue(emergencyRes.isEmergency());

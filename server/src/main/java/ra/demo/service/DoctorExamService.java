@@ -35,6 +35,8 @@ public class DoctorExamService {
     private final UserRepository userRepository;
     private final MedicalRecordRepository medicalRecordRepository;
     private final MedicineRepository medicineRepository;
+    private final InventoryService inventoryService;
+    private final PaymentService paymentService;
     private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
@@ -80,11 +82,11 @@ public class DoctorExamService {
         MedicalRecord record;
         if (existingOpt.isPresent()) {
             record = existingOpt.get();
-            // Return old stock before applying updated prescription
+            // Return old stock via InventoryService before applying updated FEFO prescription
             for (PrescribedMedicine oldPm : record.getPrescribedMedicines()) {
-                Medicine med = oldPm.getMedicine();
-                med.setQuantity(med.getQuantity() + oldPm.getQuantity());
-                medicineRepository.save(med);
+                inventoryService.returnStockFromPrescription(
+                        oldPm.getMedicine(), oldPm.getQuantity(), "MEDICAL_RECORD", record.getId(), doctor.getUsername()
+                );
             }
             record.getPrescribedMedicines().clear();
         } else {
@@ -113,12 +115,9 @@ public class DoctorExamService {
             for (PrescribedMedicineRequest medReq : req.getMedicines()) {
                 Medicine medicine = medicineRepository.findById(medReq.getMedicineId())
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thuốc với ID: " + medReq.getMedicineId()));
-                if (medicine.getQuantity() < medReq.getQuantity()) {
-                    throw new ApiException("Số lượng thuốc '" + medicine.getName()
-                            + "' trong kho không đủ (Còn lại: " + medicine.getQuantity() + " " + medicine.getUnit() + ")");
-                }
-                medicine.setQuantity(medicine.getQuantity() - medReq.getQuantity());
-                medicineRepository.save(medicine);
+                inventoryService.deductStockFefo(
+                        medicine, medReq.getQuantity(), "APPOINTMENT", appointmentId, doctor.getUsername()
+                );
 
                 record.getPrescribedMedicines().add(PrescribedMedicine.builder()
                         .medicalRecord(record)
@@ -133,6 +132,9 @@ public class DoctorExamService {
         appointmentRepository.save(appointment);
 
         MedicalRecord saved = medicalRecordRepository.save(record);
+
+        // Automatically generate/update MEDICINE invoice for prescribed medicines
+        paymentService.createOrUpdateMedicineInvoice(saved);
 
         auditLogService.log(
                 "SAVE_EXAMINATION_RESULT",

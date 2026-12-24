@@ -26,13 +26,20 @@ public class PublicAiTriageService {
                     + "hãy gọi cấp cứu 115 hoặc đến cơ sở y tế gần nhất ngay lập tức.";
 
     private static final String TRIAGE_SYSTEM_INSTRUCTION =
-            "Bạn là Trợ lý AI Phân luồng Chọn Khoa của Phòng khám Đa khoa MedCare+.\n"
-                    + "Nguyên tắc bắt buộc:\n"
-                    + "1. CHỈ giải thích ngắn gọn lý do định hướng chuyên khoa & số phòng khám dựa trên tài liệu phân luồng và danh mục chuyên khoa thực tế được cung cấp.\n"
-                    + "2. TUYỆT ĐỐI KHÔNG chẩn đoán xác định bệnh, KHÔNG kê đơn thuốc, KHÔNG gợi ý thuốc hay liều lượng.\n"
-                    + "3. Nếu mô tả có dấu hiệu cấp cứu nguy hiểm, khuyến cáo gọi 115 ngay lập tức.\n"
-                    + "4. Luôn nhắc rõ thông tin chỉ mang tính tham khảo, cần bác sĩ thăm khám trực tiếp.\n"
-                    + "5. Trả lời ngắn gọn, dễ hiểu bằng tiếng Việt (3–5 câu, không bịa thông tin ngoài danh mục khoa được cung cấp).";
+            "Bạn là bộ phận Lễ tân AI chỉ làm nhiệm vụ điều hướng chọn chuyên khoa tại Phòng khám Đa khoa MedCare+.\n"
+                    + "QUY TẮC TUYỆT ĐỐI:\n"
+                    + "1. CHỈ trả lời đúng 1–2 câu ngắn gọn để hướng dẫn khách đăng ký đúng TÊN CHUYÊN KHOA và SỐ PHÒNG KHÁM được cung cấp.\n"
+                    + "2. TUYỆT ĐỐI KHÔNG phân tích, đánh giá tình trạng bệnh, KHÔNG suy đoán nguyên nhân hay liệt kê các bệnh có thể mắc (không nói 'có thể bạn bị...', 'dấu hiệu của bệnh...').\n"
+                    + "3. TUYỆT ĐỐI KHÔNG chẩn đoán, KHÔNG kê đơn, KHÔNG tư vấn thuốc hay mẹo tự điều trị tại nhà.\n"
+                    + "4. Không bịa thêm thông tin ngoài tên chuyên khoa, số phòng khám và phí khám được cung cấp.\n"
+                    + "5. Mẫu câu chuẩn: \"Dựa trên thông tin bạn chia sẻ, bạn nên đăng ký khám tại **[Tên chuyên khoa]** (**[Số phòng]**). Vui lòng đặt lịch để bác sĩ chuyên khoa trực tiếp thăm khám cho bạn.\"";
+
+    private static final int MAX_TRIAGE_REPLY_LENGTH = 360;
+    private static final List<String> FORBIDDEN_EVALUATION_PHRASES = List.of(
+            "có thể bạn bị", "có thể là bệnh", "nguy cơ mắc", "khả năng cao bạn bị",
+            "dấu hiệu của bệnh", "nguyên nhân gây ra", "chẩn đoán sơ bộ",
+            "nên uống thuốc", "dùng thuốc", "bạn đang bị bệnh"
+    );
 
     private static final List<Pattern> EMERGENCY_PATTERNS = List.of(
             "đau ngực dữ dội", "đau thắt ngực", "khó thở dữ dội", "khó thở", "ngạt thở",
@@ -142,44 +149,59 @@ public class PublicAiTriageService {
 
     private String buildGroundedReply(String symptoms, Specialty matched, List<Specialty> allSpecialties) {
         if (matched == null) {
-            return "Cảm ơn bạn đã chia sẻ triệu chứng. Hiện danh mục chuyên khoa đang được cập nhật, vui lòng liên hệ Hotline 1900 6868 để được lễ tân hướng dẫn trực tiếp.";
+            return "Hiện danh mục chuyên khoa đang được cập nhật. Vui lòng liên hệ Hotline 1900 6868 để lễ tân hướng dẫn chọn phòng khám phù hợp.";
         }
+
+        String strictRoutingFallback = String.format(
+                "Dựa trên thông tin bạn chia sẻ, bạn nên đăng ký khám tại **%s** (**%s**, phí khám dự kiến **%,.0f VNĐ**). "
+                        + "Vui lòng bấm **\"Đăng ký khám khoa này ngay\"** bên dưới để bác sĩ chuyên khoa trực tiếp thăm khám cho bạn.",
+                matched.getName(),
+                matched.getRoomNumber(),
+                matched.getConsultationFee()
+        );
 
         if (llmClient.isConfigured()) {
             try {
                 StringBuilder ragPrompt = new StringBuilder();
-                ragPrompt.append("Danh mục chuyên khoa & cẩm nang phân luồng hiện có tại Phòng khám MedCare+:\n");
+                ragPrompt.append("Danh mục chuyên khoa hiện có tại Phòng khám MedCare+ (CHỈ dùng để điều hướng chọn khoa):\n");
                 for (Specialty s : allSpecialties) {
-                    ragPrompt.append(String.format("- %s (Mã: %s, %s, Phí khám: %,.0f đ): Triệu chứng thường gặp: %s. Hướng dẫn phân luồng: %s\n",
-                            s.getName(), s.getCode(), s.getRoomNumber(), s.getConsultationFee(),
-                            s.getCommonSymptoms() != null ? s.getCommonSymptoms() : "",
-                            s.getTriageGuidance() != null ? s.getTriageGuidance() : ""));
+                    ragPrompt.append(String.format("- %s (%s, phí khám: %,.0f VNĐ)\n",
+                            s.getName(), s.getRoomNumber(), s.getConsultationFee()));
                 }
-                ragPrompt.append("\nChuyên khoa hệ thống phân luồng phù hợp nhất: ")
-                        .append(matched.getName()).append(" — ").append(matched.getRoomNumber()).append(".\n");
-                ragPrompt.append("Mô tả triệu chứng của khách (chỉ dùng để định hướng khoa, KHÔNG chẩn đoán, KHÔNG kê thuốc): ")
+                ragPrompt.append("\nChuyên khoa hệ thống điều hướng phù hợp nhất: ")
+                        .append(matched.getName()).append(" — ").append(matched.getRoomNumber())
+                        .append(String.format(" (%,.0f VNĐ)", matched.getConsultationFee())).append(".\n");
+                ragPrompt.append("Mô tả ngắn của khách (KHÔNG phân tích hay đánh giá bệnh, chỉ trả lời 1–2 câu điều hướng đến đúng khoa và phòng trên): ")
                         .append(symptoms);
 
                 String llmText = llmClient.generateReply(TRIAGE_SYSTEM_INSTRUCTION, ragPrompt.toString());
-                if (llmText != null && !llmText.isBlank()) {
+                if (isConciseSafeRoutingReply(llmText, matched.getName())) {
                     return llmText.trim();
                 }
+                log.info("Filtered verbose/evaluative LLM triage reply; returning strict specialty-routing message.");
             } catch (Exception ex) {
-                log.warn("Public AI triage LLM call failed ({}), using curated RAG fallback.", ex.getMessage());
+                log.warn("Public AI triage LLM call failed ({}), using strict routing fallback.", ex.getMessage());
             }
         }
 
-        StringBuilder fallback = new StringBuilder();
-        fallback.append("Dựa trên mô tả triệu chứng của bạn và cẩm nang phân luồng của Phòng khám Đa khoa MedCare+, ")
-                .append("bạn nên đăng ký thăm khám tại **").append(matched.getName()).append("** ")
-                .append("(**").append(matched.getRoomNumber()).append("**, phí khám dự kiến **")
-                .append(String.format("%,.0f VNĐ", matched.getConsultationFee())).append("**).\n\n");
-        if (matched.getTriageGuidance() != null && !matched.getTriageGuidance().isBlank()) {
-            fallback.append("**Thông tin tham khảo về chuyên khoa:** ").append(matched.getTriageGuidance()).append("\n\n");
+        return strictRoutingFallback;
+    }
+
+    private boolean isConciseSafeRoutingReply(String text, String expectedSpecialtyName) {
+        if (text == null || text.isBlank()) {
+            return false;
         }
-        fallback.append("Bác sĩ chuyên khoa sẽ thăm khám trực tiếp, đánh giá sinh hiệu và đưa ra kết luận chính xác nhất cho bạn. ")
-                .append("Bạn có thể bấm nút **\"Đăng ký khám khoa này ngay\"** bên dưới để chọn bác sĩ và khung giờ trống 30 phút.");
-        return fallback.toString();
+        String trimmed = text.trim();
+        if (trimmed.length() > MAX_TRIAGE_REPLY_LENGTH) {
+            return false;
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        for (String forbidden : FORBIDDEN_EVALUATION_PHRASES) {
+            if (lower.contains(forbidden)) {
+                return false;
+            }
+        }
+        return expectedSpecialtyName == null || lower.contains(expectedSpecialtyName.toLowerCase(Locale.ROOT));
     }
 
     private SpecialtyResponse toSpecialtyResponse(Specialty s) {

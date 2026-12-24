@@ -4,6 +4,8 @@ import lombok.*;
 import ra.demo.model.enums.AppointmentStatus;
 import ra.demo.model.enums.BookingType;
 import ra.demo.model.enums.InvoiceStatus;
+import ra.demo.model.enums.InvoiceType;
+import ra.demo.model.enums.PaymentGateway;
 import ra.demo.model.enums.PaymentMethod;
 
 import java.time.LocalDate;
@@ -18,10 +20,16 @@ public class PublicBookingResponse {
     private Long appointmentId;
     private String bookingCode;
     private String invoiceCode;
+    private InvoiceType invoiceType;
+    private Long medicalRecordId;
     private AppointmentStatus appointmentStatus;
     private InvoiceStatus invoiceStatus;
     private BookingType bookingType;
     private PaymentMethod paymentMethod;
+    private PaymentGateway paymentGateway;
+    private String gatewayTxnRef;
+    private Double consultationFee;
+    private Double medicineFee;
     private Double amount;
     private Long specialtyId;
     private String specialtyName;

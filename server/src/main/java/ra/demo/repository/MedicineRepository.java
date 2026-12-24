@@ -16,6 +16,9 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
 
     List<Medicine> findByQuantityLessThanEqualOrderByQuantityAsc(int quantity);
 
+    @Query("SELECT m FROM Medicine m WHERE m.quantity <= m.minStock ORDER BY m.quantity ASC")
+    List<Medicine> findBelowMinStock();
+
     @Query("SELECT m FROM Medicine m WHERE :search IS NULL OR LOWER(m.name) LIKE LOWER(CONCAT('%', :search, '%'))")
     Page<Medicine> search(@Param("search") String search, Pageable pageable);
 }
