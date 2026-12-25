@@ -47,7 +47,7 @@ class Phase2FeaturesTest {
         DoctorExamService service = new DoctorExamService(
                 appointmentRepository, userRepository, patientProfileRepository,
                 medicalRecordRepository, medicineRepository, inventoryService,
-                paymentService, cloudStorageService, auditLogService
+                paymentService, cloudStorageService, auditLogService, null, null
         );
 
         assertEquals("120/80 mmHg", service.validateAndNormalizeBloodPressure("120/80"));
@@ -65,7 +65,7 @@ class Phase2FeaturesTest {
         DoctorExamService service = new DoctorExamService(
                 appointmentRepository, userRepository, patientProfileRepository,
                 medicalRecordRepository, medicineRepository, inventoryService,
-                paymentService, cloudStorageService, auditLogService
+                paymentService, cloudStorageService, auditLogService, null, null
         );
 
         User doctor = User.builder().id(2L).username("doctor1").fullName("BS An").role(RoleName.DOCTOR).build();

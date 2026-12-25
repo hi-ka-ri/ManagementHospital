@@ -24,6 +24,9 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
     @EntityGraph(attributePaths = {"doctor", "prescribedMedicines", "prescribedMedicines.medicine"})
     List<MedicalRecord> findByPatientIdOrderByCreatedAtDesc(Long patientId);
 
+    @EntityGraph(attributePaths = {"doctor", "patient", "appointment", "appointment.specialty"})
+    List<MedicalRecord> findByFollowUpDate(java.time.LocalDate followUpDate);
+
     Page<MedicalRecord> findByDoctor(User doctor, Pageable pageable);
 
     boolean existsByAppointment(Appointment appointment);

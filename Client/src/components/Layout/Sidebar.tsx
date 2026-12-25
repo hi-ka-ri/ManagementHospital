@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, CalendarCheck, FileText,
   Home, User, LogOut, ClipboardPlus, ClipboardList,
-  ScrollText, Star, MessageSquare, Package, Banknote, Stethoscope, HeartPulse, CalendarClock
+  ScrollText, Star, MessageSquare, Package, Banknote, Stethoscope, HeartPulse, CalendarClock, BellRing
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -46,6 +46,7 @@ const doctorNav: NavItem[] = [
 
 const patientNav: NavItem[] = [
   { to: '/patient/portal',           icon: <HeartPulse size={18} />,    label: 'Hồ sơ & Nhận xét BS' },
+  { to: '/patient/reminders',        icon: <BellRing size={18} />,      label: 'Nhắc uống thuốc (Email)' },
   { to: '/patient/home',             icon: <Home size={18} />,          label: 'Tổng quan' },
   { to: '/patient/doctors',          icon: <Users size={18} />,         label: 'Tìm bác sĩ' },
   { to: '/patient/appointments/new', icon: <CalendarCheck size={18} />, label: 'Đặt lịch khám' },

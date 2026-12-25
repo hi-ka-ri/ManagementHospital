@@ -52,6 +52,8 @@ public class DoctorExamService {
     private final PaymentService paymentService;
     private final CloudStorageService cloudStorageService;
     private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
+    private final MedicationReminderService medicationReminderService;
 
     @Transactional(readOnly = true)
     public List<AppointmentResponse> getExamAppointments(String doctorUsername) {
@@ -234,7 +236,38 @@ public class DoctorExamService {
         MedicalRecord saved = medicalRecordRepository.save(record);
 
         // Automatically generate/update MEDICINE invoice for prescribed medicines
-        paymentService.createOrUpdateMedicineInvoice(saved);
+        Invoice medInvoice = paymentService.createOrUpdateMedicineInvoice(saved);
+
+        // Auto-create daily medication reminders (e.g. for chronic disease patients) if requested by doctor
+        if (req.isAutoCreateMedicationReminders() && medicationReminderService != null) {
+            medicationReminderService.createRemindersFromPrescription(
+                    saved,
+                    req.getMedicationReminderTimes(),
+                    req.isChronicMedicationSchedule(),
+                    doctor.getUsername()
+            );
+        }
+
+        // Send Medical Record summary email & push instant In-app SSE notification (< 2s)
+        if (notificationService != null) {
+            notificationService.sendMedicalRecordSummaryEmail(saved);
+            notificationService.notifyUser(
+                    saved.getPatient(),
+                    ra.demo.model.enums.NotificationType.MEDICAL_RECORD_READY,
+                    "Đã có kết quả khám & nhận xét của bác sĩ",
+                    "Bác sĩ " + doctor.getFullName() + " vừa hoàn tất hồ sơ khám bệnh (Chẩn đoán: " + saved.getDiagnosis() + ").",
+                    "/patient/portal"
+            );
+            if (medInvoice != null && medInvoice.getStatus() == ra.demo.model.enums.InvoiceStatus.UNPAID) {
+                notificationService.notifyUser(
+                        saved.getPatient(),
+                        ra.demo.model.enums.NotificationType.MEDICINE_INVOICE_READY,
+                        "Đã xuất hóa đơn tiền thuốc " + medInvoice.getInvoiceCode(),
+                        "Hóa đơn tiền thuốc kê đơn (" + Math.round(medInvoice.getAmount()) + " VNĐ) đã sẵn sàng thanh toán.",
+                        "/booking/" + medInvoice.getInvoiceCode()
+                );
+            }
+        }
 
         auditLogService.log(
                 "SAVE_EXAMINATION_RESULT",

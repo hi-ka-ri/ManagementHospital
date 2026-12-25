@@ -11,8 +11,12 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 @Component
 @Slf4j
@@ -117,6 +121,80 @@ public class GeminiLlmClient implements LlmClient {
         }
 
         throw lastException != null ? lastException : new LlmClientException("Gemini API request failed");
+    }
+
+    @Override
+    public void streamReply(String systemInstruction, String userPrompt, Consumer<String> onChunk) {
+        if (!isConfigured()) {
+            throw new LlmClientException("Gemini API key is not configured");
+        }
+
+        Map<String, Object> requestBody = Map.of(
+                "system_instruction", Map.of(
+                        "parts", List.of(Map.of("text", systemInstruction))
+                ),
+                "contents", List.of(
+                        Map.of(
+                                "role", "user",
+                                "parts", List.of(Map.of("text", userPrompt))
+                        )
+                )
+        );
+
+        try {
+            restClient.post()
+                    .uri("/models/{model}:streamGenerateContent?alt=sse", model)
+                    .header("x-goog-api-key", apiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .body(requestBody)
+                    .exchange((request, response) -> {
+                        int status = response.getStatusCode().value();
+                        if (status >= 400) {
+                            throw new LlmClientException("Gemini streaming API error HTTP " + status);
+                        }
+                        boolean emittedAny = false;
+                        try (BufferedReader reader = new BufferedReader(
+                                new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                if (!line.startsWith("data:")) continue;
+                                String payload = line.substring(5).trim();
+                                if (payload.isEmpty() || "[DONE]".equals(payload)) continue;
+                                String delta = tryExtractDeltaText(payload);
+                                if (delta != null && !delta.isEmpty()) {
+                                    onChunk.accept(delta);
+                                    emittedAny = true;
+                                }
+                            }
+                        }
+                        if (!emittedAny) {
+                            throw new LlmClientException("Empty streaming response from Gemini API");
+                        }
+                        return null;
+                    });
+        } catch (LlmClientException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.warn("Gemini streaming call failed for model={}: {}", model, ex.getClass().getSimpleName());
+            throw new LlmClientException("Gemini streaming failure", ex);
+        }
+    }
+
+    private String tryExtractDeltaText(String jsonPayload) {
+        try {
+            JsonNode root = objectMapper.readTree(jsonPayload);
+            JsonNode candidates = root.path("candidates");
+            if (candidates.isArray() && !candidates.isEmpty()) {
+                JsonNode parts = candidates.get(0).path("content").path("parts");
+                if (parts.isArray() && !parts.isEmpty()) {
+                    return parts.get(0).path("text").asText("");
+                }
+            }
+        } catch (Exception ignored) {
+            // ignore partial/non-text SSE frames
+        }
+        return "";
     }
 
     private String extractText(String rawResponse) {

@@ -55,5 +55,12 @@ public class DoctorExamRequest {
     @Size(max = 1500)
     private String chronicConditions;
 
+    private boolean autoCreateMedicationReminders;
+
+    private boolean chronicMedicationSchedule;
+
+    @Size(max = 100)
+    private String medicationReminderTimes;
+
     private String fileUrl;
 }

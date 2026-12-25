@@ -5,12 +5,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import ra.demo.model.dto.request.AiChatRequest;
 import ra.demo.model.dto.response.ApiDataResponse;
 import ra.demo.service.AiAssistantService;
@@ -37,5 +39,17 @@ public class AiAssistantController {
     ) {
         String reply = service.chat(request.getMessage(), authentication.getName());
         return ResponseEntity.ok(ApiDataResponse.success("Nhận phản hồi từ trợ lý AI thành công", reply, 200));
+    }
+
+    @Operation(
+            summary = "Tra cứu thông tin qua trợ lý AI dạng Streaming (SSE)",
+            description = "Trả phản hồi từng chunk văn bản theo thời gian thực (Server-Sent Events), hỗ trợ hủy giữa chừng."
+    )
+    @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamChat(
+            @Valid @RequestBody AiChatRequest request,
+            Authentication authentication
+    ) {
+        return service.streamChat(request.getMessage(), authentication.getName());
     }
 }

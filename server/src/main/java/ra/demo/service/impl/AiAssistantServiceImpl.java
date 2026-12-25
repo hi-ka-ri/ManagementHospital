@@ -3,6 +3,7 @@ package ra.demo.service.impl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import ra.demo.exception.ResourceNotFoundException;
 import ra.demo.model.entity.Appointment;
 import ra.demo.model.entity.MedicalRecord;
@@ -24,6 +25,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -132,6 +136,121 @@ public class AiAssistantServiceImpl implements AiAssistantService {
             fallbackReply = handlePatientChat(normalizedQuery, user);
         }
         return ensureDisclaimer(fallbackReply);
+    }
+
+    @Override
+    public SseEmitter streamChat(String message, String username) {
+        User user = userRepo.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
+
+        // Enforce rate limit synchronously so HTTP 429 is returned immediately before opening SSE stream
+        aiRateLimiter.checkAndConsume(user.getId());
+
+        String safeMessage = normalizeWhitespace(message);
+        String normalizedQuery = safeMessage.toLowerCase();
+
+        // Pre-compute deterministic responses or anonymized LLM prompt on the request thread (while JPA session is open)
+        String immediateReply = null;
+        String anonymizedPrompt = null;
+        String fallbackReply = null;
+
+        if (matchesAny(normalizedQuery, EMERGENCY_PATTERNS)) {
+            immediateReply = buildEmergencyResponse();
+        } else if (isDiagnosisOrPrescriptionRequest(normalizedQuery, user.getRole())) {
+            immediateReply = ensureDisclaimer(buildMedicalRefusalResponse(user.getRole()));
+        } else if (user.getRole() == RoleName.PATIENT && matchesAny(normalizedQuery, PATIENT_RECORD_LOOKUP_PATTERNS)) {
+            immediateReply = ensureDisclaimer(handlePatientChat(normalizedQuery, user));
+        } else {
+            if (llmClient.isConfigured()) {
+                anonymizedPrompt = buildAnonymizedPrompt(safeMessage, user);
+            }
+            if (user.getRole() == RoleName.ADMIN) {
+                fallbackReply = ensureDisclaimer(handleAdminChat(normalizedQuery));
+            } else if (user.getRole() == RoleName.DOCTOR) {
+                fallbackReply = ensureDisclaimer(handleDoctorChat(normalizedQuery, user));
+            } else {
+                fallbackReply = ensureDisclaimer(handlePatientChat(normalizedQuery, user));
+            }
+        }
+
+        final String finalImmediate = immediateReply;
+        final String finalPrompt = anonymizedPrompt;
+        final String finalFallback = fallbackReply;
+        final Long userId = user.getId();
+        final RoleName role = user.getRole();
+
+        SseEmitter emitter = new SseEmitter(120_000L);
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        emitter.onCompletion(() -> cancelled.set(true));
+        emitter.onTimeout(() -> cancelled.set(true));
+        emitter.onError(ex -> cancelled.set(true));
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                if (finalImmediate != null) {
+                    emitTextInChunks(emitter, finalImmediate, cancelled);
+                } else if (finalPrompt != null) {
+                    StringBuilder acc = new StringBuilder();
+                    try {
+                        llmClient.streamReply(SYSTEM_INSTRUCTION, finalPrompt, delta -> {
+                            if (cancelled.get()) return;
+                            acc.append(delta);
+                            sendChunk(emitter, delta, cancelled);
+                        });
+                        String assembled = acc.toString();
+                        if (!assembled.toLowerCase().contains("tham khảo")) {
+                            sendChunk(emitter, DISCLAIMER_FOOTER, cancelled);
+                        }
+                    } catch (Exception ex) {
+                        log.warn("LLM streaming failed (reason={}) for userId={} (role={}), streaming local fallback",
+                                ex.getMessage(), userId, role);
+                        if (acc.isEmpty()) {
+                            emitTextInChunks(emitter, finalFallback, cancelled);
+                        } else if (!acc.toString().toLowerCase().contains("tham khảo")) {
+                            sendChunk(emitter, DISCLAIMER_FOOTER, cancelled);
+                        }
+                    }
+                } else {
+                    emitTextInChunks(emitter, finalFallback, cancelled);
+                }
+
+                if (!cancelled.get()) {
+                    emitter.send(SseEmitter.event().name("done").data(Map.of("done", true)));
+                    emitter.complete();
+                }
+            } catch (Exception ex) {
+                if (!cancelled.get()) {
+                    emitter.completeWithError(ex);
+                }
+            }
+        });
+
+        return emitter;
+    }
+
+    private void emitTextInChunks(SseEmitter emitter, String text, AtomicBoolean cancelled) {
+        if (text == null || text.isEmpty()) return;
+        int chunkSize = 32;
+        for (int i = 0; i < text.length() && !cancelled.get(); i += chunkSize) {
+            int end = Math.min(text.length(), i + chunkSize);
+            sendChunk(emitter, text.substring(i, end), cancelled);
+            try {
+                Thread.sleep(15);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                cancelled.set(true);
+                break;
+            }
+        }
+    }
+
+    private void sendChunk(SseEmitter emitter, String delta, AtomicBoolean cancelled) {
+        if (cancelled.get() || delta == null || delta.isEmpty()) return;
+        try {
+            emitter.send(SseEmitter.event().name("chunk").data(Map.of("delta", delta)));
+        } catch (Exception ex) {
+            cancelled.set(true);
+        }
     }
 
     /**

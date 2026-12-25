@@ -550,5 +550,44 @@ export interface DoctorExamRequest {
   labResults?: LabResult[];
   allergies?: string;
   chronicConditions?: string;
+  autoCreateMedicationReminders?: boolean;
+  chronicMedicationSchedule?: boolean;
+  medicationReminderTimes?: string;
   fileUrl?: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  linkUrl?: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface MedicationReminderItem {
+  id: number;
+  patientId: number;
+  patientName: string;
+  medicalRecordId?: number | null;
+  medicineName: string;
+  dosageInstruction: string;
+  reminderTimes: string;
+  chronic: boolean;
+  startDate: string;
+  endDate?: string | null;
+  active: boolean;
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export interface EmailNotificationLogItem {
+  id: number;
+  recipientEmail: string;
+  notificationType: string;
+  subject: string;
+  status: 'SENT' | 'FAILED' | 'SKIPPED';
+  errorMessage?: string | null;
+  sentAt: string;
 }

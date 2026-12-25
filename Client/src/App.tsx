@@ -43,6 +43,7 @@ import DoctorPatientsPage from './pages/doctor/DoctorPatientsPage';
 
 // Patient pages
 import PatientPortalPage from './pages/patient/PatientPortalPage';
+import MedicationRemindersPage from './pages/patient/MedicationRemindersPage';
 import PatientHome from './pages/patient/PatientHome';
 import BookAppointmentPage from './pages/patient/BookAppointmentPage';
 import AppointmentHistoryPage from './pages/patient/AppointmentHistoryPage';
@@ -140,6 +141,7 @@ function App() {
           >
             <Route index element={<Navigate to="/patient/portal" replace />} />
             <Route path="portal" element={<PatientPortalPage />} />
+            <Route path="reminders" element={<MedicationRemindersPage />} />
             <Route path="home" element={<PatientHome />} />
             <Route path="appointments/new" element={<BookAppointmentPage />} />
             <Route path="appointments" element={<AppointmentHistoryPage />} />

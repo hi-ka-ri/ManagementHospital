@@ -40,7 +40,8 @@ public class DataInitializer {
             PatientProfileRepository patientProfileRepo,
             DoctorScheduleRepository doctorScheduleRepo,
             SupplierRepository supplierRepo,
-            MedicineBatchRepository medicineBatchRepo
+            MedicineBatchRepository medicineBatchRepo,
+            MedicationReminderRepository medicationReminderRepo
     ) {
         return args -> {
             // Hibernate ddl-auto=update does not expand existing MySQL ENUM columns or relax NOT NULL;
@@ -56,7 +57,8 @@ public class DataInitializer {
             if (userRepo.count() > 0) {
                 ensureReceptionistAndProfiles(userRepo, specialtyRepo, doctorProfileRepo, patientProfileRepo);
                 ensureSchedulesAndInventorySeed(userRepo, medicineRepo, doctorScheduleRepo, supplierRepo, medicineBatchRepo);
-                log.info("[DEV] Database already initialized, ensured clinic specialties, schedules & FEFO batches.");
+                ensureChronicReminderSeed(userRepo, medicationReminderRepo);
+                log.info("[DEV] Database already initialized, ensured clinic specialties, schedules, FEFO batches & reminders.");
                 return;
             }
             log.info("[DEV] Database is empty, seeding demo data...");
@@ -461,6 +463,7 @@ public class DataInitializer {
 
             ensureReceptionistAndProfiles(userRepo, specialtyRepo, doctorProfileRepo, patientProfileRepo);
             ensureSchedulesAndInventorySeed(userRepo, medicineRepo, doctorScheduleRepo, supplierRepo, medicineBatchRepo);
+            ensureChronicReminderSeed(userRepo, medicationReminderRepo);
         };
     }
 
@@ -740,5 +743,26 @@ public class DataInitializer {
                 }
             }
         }
+    }
+
+    private void ensureChronicReminderSeed(
+            UserRepository userRepo,
+            MedicationReminderRepository reminderRepo
+    ) {
+        if (reminderRepo.count() > 0) return;
+        userRepo.findByUsername("patient1").ifPresent(p1 -> {
+            reminderRepo.save(MedicationReminder.builder()
+                    .patient(p1)
+                    .medicineName("Loratadine 10mg (Duy trì viêm mũi dị ứng)")
+                    .dosageInstruction("Uống 1 viên buổi sáng sau ăn — duy trì đều hàng ngày theo chỉ định bác sĩ")
+                    .reminderTimes("07:30,19:30")
+                    .chronic(true)
+                    .startDate(LocalDate.now())
+                    .endDate(null)
+                    .active(true)
+                    .createdBy("doctor1")
+                    .createdAt(LocalDateTime.now())
+                    .build());
+        });
     }
 }

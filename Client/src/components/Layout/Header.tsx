@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogOut, Heart, Menu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import NotificationBell from '../common/NotificationBell';
 
 interface HeaderProps { onMenuToggle?: () => void; }
 
@@ -41,7 +42,8 @@ const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
       </div>
 
       {user && (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <NotificationBell />
           <Link
             id="profile-link"
             to="/profile"

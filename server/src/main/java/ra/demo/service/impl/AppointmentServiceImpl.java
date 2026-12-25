@@ -24,6 +24,7 @@ import ra.demo.repository.MedicalRecordRepository;
 import ra.demo.repository.UserRepository;
 import ra.demo.service.AppointmentService;
 import ra.demo.service.DoctorScheduleService;
+import ra.demo.service.NotificationService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -47,6 +48,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final UserRepository userRepo;
     private final MedicalRecordRepository medicalRecordRepo;
     private final DoctorScheduleService doctorScheduleService;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional
@@ -134,8 +136,11 @@ public class AppointmentServiceImpl implements AppointmentService {
         validateTransition(a.getStatus(), r.getStatus());
 
         a.setStatus(r.getStatus());
-
-        return ResponseMapper.toAppointment(repo.save(a));
+        Appointment saved = repo.save(a);
+        if (notificationService != null) {
+            notificationService.notifyAppointmentStatusChange(saved);
+        }
+        return ResponseMapper.toAppointment(saved);
     }
 
     @Override
@@ -154,8 +159,11 @@ public class AppointmentServiceImpl implements AppointmentService {
         validateTransition(a.getStatus(), r.getStatus());
 
         a.setStatus(r.getStatus());
-
-        return ResponseMapper.toAppointment(repo.save(a));
+        Appointment saved = repo.save(a);
+        if (notificationService != null) {
+            notificationService.notifyAppointmentStatusChange(saved);
+        }
+        return ResponseMapper.toAppointment(saved);
     }
 
     @Override

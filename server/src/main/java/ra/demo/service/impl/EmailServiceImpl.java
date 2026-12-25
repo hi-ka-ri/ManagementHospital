@@ -119,4 +119,23 @@ public class EmailServiceImpl implements EmailService {
             log.warn("Failed to dispatch patient provisioning email for patientCode={}: {}", patientCode, ex.getMessage());
         }
     }
+
+    @Override
+    public boolean sendNotificationEmail(String toEmail, String subject, String body) {
+        if (toEmail == null || toEmail.isBlank() || toEmail.endsWith(".local")) {
+            return false;
+        }
+        if (mailUsername == null || mailUsername.isBlank()) {
+            log.info("[DEV EMAIL PREVIEW] To={} | Subject={} (SMTP chưa cấu hình)", toEmail, subject);
+            return false;
+        }
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromAddress);
+        message.setTo(toEmail);
+        message.setSubject(subject);
+        message.setText(body);
+        mailSender.send(message);
+        log.info("Dispatched notification email subject='{}' to={}", subject, toEmail);
+        return true;
+    }
 }

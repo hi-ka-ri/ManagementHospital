@@ -54,6 +54,9 @@ const DoctorExamPage: React.FC = () => {
     followUpDate: '',
     allergies: '',
     chronicConditions: '',
+    autoCreateMedicationReminders: false,
+    chronicMedicationSchedule: true,
+    medicationReminderTimes: '07:30,19:30',
   });
   const [medRows, setMedRows] = useState<MedRow[]>([]);
   const [labRows, setLabRows] = useState<LabRow[]>([]);
@@ -102,6 +105,9 @@ const DoctorExamPage: React.FC = () => {
         followUpDate: rec?.followUpDate || '',
         allergies: ctx.allergies || '',
         chronicConditions: ctx.chronicConditions || '',
+        autoCreateMedicationReminders: false,
+        chronicMedicationSchedule: Boolean(ctx.chronicConditions),
+        medicationReminderTimes: '07:30,19:30',
       });
       setMedRows(
         rec?.medicines?.map((m) => ({
@@ -127,6 +133,7 @@ const DoctorExamPage: React.FC = () => {
       setForm({
         diagnosis: '', bloodPressure: '', heartRate: '', temperature: '', spo2: '',
         weightKg: '', doctorReview: '', doctorAdvice: '', followUpDate: '', allergies: '', chronicConditions: '',
+        autoCreateMedicationReminders: false, chronicMedicationSchedule: true, medicationReminderTimes: '07:30,19:30',
       });
       setMedRows([]);
       setLabRows([]);
@@ -231,6 +238,9 @@ const DoctorExamPage: React.FC = () => {
         followUpDate: form.followUpDate || undefined,
         allergies: form.allergies.trim(),
         chronicConditions: form.chronicConditions.trim(),
+        autoCreateMedicationReminders: form.autoCreateMedicationReminders,
+        chronicMedicationSchedule: form.chronicMedicationSchedule,
+        medicationReminderTimes: form.medicationReminderTimes.trim() || '07:30,19:30',
         labResults: labRows.map((l) => ({
           testName: l.testName.trim(),
           resultValue: l.resultValue.trim(),
@@ -577,6 +587,40 @@ const DoctorExamPage: React.FC = () => {
                   </div>
                 </div>
               ))}
+
+              {medRows.length > 0 && (
+                <div className="mt-2 pt-3 border-t border-gray-100 space-y-2 bg-blue-50/40 rounded-lg p-3">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-blue-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.autoCreateMedicationReminders}
+                      onChange={(e) => setForm((p) => ({ ...p, autoCreateMedicationReminders: e.target.checked }))}
+                    />
+                    Tự động tạo lịch nhắc uống thuốc hàng ngày qua Email cho đơn thuốc này
+                  </label>
+                  {form.autoCreateMedicationReminders && (
+                    <div className="flex flex-wrap items-center gap-3 pl-5 text-xs">
+                      <label className="inline-flex items-center gap-1.5 text-gray-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.chronicMedicationSchedule}
+                          onChange={(e) => setForm((p) => ({ ...p, chronicMedicationSchedule: e.target.checked }))}
+                        />
+                        Bệnh mãn tính (nhắc liên tục hàng ngày)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-gray-600 font-medium">Giờ nhắc:</span>
+                        <input
+                          className="px-2.5 py-1 border border-gray-200 rounded-md font-mono text-xs bg-white w-40"
+                          value={form.medicationReminderTimes}
+                          onChange={(e) => setForm((p) => ({ ...p, medicationReminderTimes: e.target.value }))}
+                          placeholder="07:30,19:30"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Prescribed Medicines */}
@@ -634,6 +678,40 @@ const DoctorExamPage: React.FC = () => {
                   </div>
                 </div>
               ))}
+
+              {medRows.length > 0 && (
+                <div className="mt-2 pt-3 border-t border-gray-100 space-y-2 bg-blue-50/40 rounded-lg p-3">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-blue-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.autoCreateMedicationReminders}
+                      onChange={(e) => setForm((p) => ({ ...p, autoCreateMedicationReminders: e.target.checked }))}
+                    />
+                    Tự động tạo lịch nhắc uống thuốc hàng ngày qua Email cho đơn thuốc này
+                  </label>
+                  {form.autoCreateMedicationReminders && (
+                    <div className="flex flex-wrap items-center gap-3 pl-5 text-xs">
+                      <label className="inline-flex items-center gap-1.5 text-gray-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.chronicMedicationSchedule}
+                          onChange={(e) => setForm((p) => ({ ...p, chronicMedicationSchedule: e.target.checked }))}
+                        />
+                        Bệnh mãn tính (nhắc liên tục hàng ngày)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-gray-600 font-medium">Giờ nhắc:</span>
+                        <input
+                          className="px-2.5 py-1 border border-gray-200 rounded-md font-mono text-xs bg-white w-40"
+                          value={form.medicationReminderTimes}
+                          onChange={(e) => setForm((p) => ({ ...p, medicationReminderTimes: e.target.value }))}
+                          placeholder="07:30,19:30"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-gray-100">

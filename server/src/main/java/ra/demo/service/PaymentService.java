@@ -43,6 +43,7 @@ public class PaymentService {
     private final PublicBookingService publicBookingService;
     private final PaymentGatewayService paymentGatewayService;
     private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
 
     @Value("${app.payment.webhook-secret:medcare-demo-webhook-secret}")
     private String webhookSecret = "medcare-demo-webhook-secret";
@@ -268,6 +269,19 @@ public class PaymentService {
             appointment.setStatus(AppointmentStatus.CONFIRMED);
             appointmentRepository.save(appointment);
             account = provisioningService.provisionForPaidAppointment(appointment, invoice);
+            if (notificationService != null) {
+                notificationService.notifyAppointmentStatusChange(appointment);
+                if (appointment.getDoctor() != null) {
+                    notificationService.notifyUser(
+                            appointment.getDoctor(),
+                            NotificationType.APPOINTMENT_CONFIRMED,
+                            "Có bệnh nhân mới đã thanh toán lịch khám",
+                            "Bệnh nhân " + (appointment.getGuestFullName() != null ? appointment.getGuestFullName() : "")
+                                    + " đã xác nhận thanh toán (" + invoice.getInvoiceCode() + ").",
+                            "/doctor/exams"
+                    );
+                }
+            }
         }
 
         auditLogService.log(
@@ -326,6 +340,19 @@ public class PaymentService {
             appointment.setStatus(AppointmentStatus.CONFIRMED);
             appointmentRepository.save(appointment);
             account = provisioningService.provisionForPaidAppointment(appointment, invoice);
+            if (notificationService != null) {
+                notificationService.notifyAppointmentStatusChange(appointment);
+                if (appointment.getDoctor() != null) {
+                    notificationService.notifyUser(
+                            appointment.getDoctor(),
+                            NotificationType.APPOINTMENT_CONFIRMED,
+                            "Bệnh nhân đã thanh toán tiền mặt tại quầy",
+                            "Bệnh nhân " + (appointment.getGuestFullName() != null ? appointment.getGuestFullName() : "")
+                                    + " sẵn sàng vào phòng khám (" + appointment.getBookingCode() + ").",
+                            "/doctor/exams"
+                    );
+                }
+            }
         }
 
         auditLogService.log(

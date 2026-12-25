@@ -39,6 +39,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByDoctorIdAndAppointmentTimeBetweenAndStatusIn(
             Long doctorId, LocalDateTime from, LocalDateTime to, Collection<AppointmentStatus> statuses);
 
+    @EntityGraph(attributePaths = {"patient", "doctor", "specialty"})
+    List<Appointment> findByAppointmentTimeBetweenAndStatusIn(
+            LocalDateTime from, LocalDateTime to, Collection<AppointmentStatus> statuses);
+
     boolean existsByBookingCode(String bookingCode);
 
     Page<Appointment> findByPatient(User patient, Pageable pageable);

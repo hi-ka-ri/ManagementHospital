@@ -222,7 +222,7 @@ class Phase1FeaturesTest {
         PaymentGatewayService gateway = new PaymentGatewayService();
         PaymentService paymentService = new PaymentService(
                 invoiceRepository, appointmentRepository, userRepository,
-                provisioningService, publicBookingService, gateway, auditLogService
+                provisioningService, publicBookingService, gateway, auditLogService, null
         );
         Invoice realInv = Invoice.builder()
                 .id(1L).invoiceCode("INV-20261224-AMT01").amount(250000.0)

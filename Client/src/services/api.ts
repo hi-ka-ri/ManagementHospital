@@ -418,4 +418,29 @@ export const doctorExamApi = {
     api.get(`/api/v1/doctor/exams/records/${recordId}/prescription-pdf`, { responseType: 'blob' }),
 };
 
+// ========== REAL-TIME SSE NOTIFICATIONS & EMAIL LOGS (F11 / F12) ==========
+export const notificationApi = {
+  getMyNotifications: () => api.get('/api/v1/notifications'),
+  getUnreadCount: () => api.get('/api/v1/notifications/unread-count'),
+  markAsRead: (id: number) => api.put(`/api/v1/notifications/${id}/read`),
+  markAllAsRead: () => api.put('/api/v1/notifications/read-all'),
+  getMyEmailLogs: () => api.get('/api/v1/notifications/email-logs'),
+  getAllEmailLogs: () => api.get('/api/v1/admin/notifications/email-logs'),
+  runAdminJobsNow: () => api.post('/api/v1/admin/notifications/run-jobs'),
+};
+
+// ========== CHRONIC MEDICATION EMAIL REMINDERS (F11) ==========
+export const medicationReminderApi = {
+  getMyReminders: () => api.get('/api/v1/patient/reminders'),
+  createMyReminder: (data: object) => api.post('/api/v1/patient/reminders', data),
+  updateMyReminder: (id: number, data: object) => api.put(`/api/v1/patient/reminders/${id}`, data),
+  toggleMyReminder: (id: number, active: boolean) =>
+    api.patch(`/api/v1/patient/reminders/${id}/toggle`, { active }),
+  deleteMyReminder: (id: number) => api.delete(`/api/v1/patient/reminders/${id}`),
+  sendTestEmailNow: (id: number) => api.post(`/api/v1/patient/reminders/${id}/test-email`),
+  getPatientReminders: (patientId: number) => api.get(`/api/v1/doctor/patients/${patientId}/reminders`),
+  createForPatient: (patientId: number, data: object) =>
+    api.post(`/api/v1/doctor/patients/${patientId}/reminders`, data),
+};
+
 export default api;
