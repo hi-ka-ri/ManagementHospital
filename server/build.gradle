@@ -45,9 +45,11 @@ dependencies {
     // Cloudinary Official SDK for UC-05 cloud storage
     implementation 'com.cloudinary:cloudinary-http44:1.39.0'
 
-    // PDF Invoice Generation + Embedded Unicode Vietnamese Font (DejaVuSans)
+    // PDF Invoice & Prescription Generation + Embedded Unicode Vietnamese Font + Offline QR Code
     implementation 'com.github.librepdf:openpdf:2.0.3'
     implementation 'net.sf.jasperreports:jasperreports-fonts:6.21.3'
+    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.google.zxing:javase:3.5.3'
 
     // Lombok
     compileOnly 'org.projectlombok:lombok'

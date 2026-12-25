@@ -4,17 +4,22 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ra.demo.model.dto.response.ApiDataResponse;
 import ra.demo.model.dto.response.MedicalRecordResponse;
 import ra.demo.service.MedicalRecordService;
+import ra.demo.service.PdfPrescriptionService;
 
 @RestController
 @RequestMapping("/api/v1/admin/records")
 @RequiredArgsConstructor
 public class AdminMedicalRecordController {
     private final MedicalRecordService service;
+    private final PdfPrescriptionService pdfPrescriptionService;
 
     @GetMapping
     public ResponseEntity<ApiDataResponse<Page<MedicalRecordResponse>>> list(
@@ -56,5 +61,17 @@ public class AdminMedicalRecordController {
     public ResponseEntity<ApiDataResponse<Void>> delete(@PathVariable Long id) {
         service.deleteRecord(id);
         return ResponseEntity.ok(ApiDataResponse.success("Xóa bệnh án thành công", null, 200));
+    }
+
+    /** Xuất đơn thuốc PDF tích hợp mã QR */
+    @GetMapping("/{id}/prescription-pdf")
+    public ResponseEntity<byte[]> downloadPrescriptionPdf(@PathVariable Long id) {
+        byte[] pdf = pdfPrescriptionService.generatePrescriptionPdf(id, null);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("DonThuoc-" + id + ".pdf")
+                .build());
+        return ResponseEntity.ok().headers(headers).body(pdf);
     }
 }

@@ -106,6 +106,8 @@ public class PatientPortalService {
                 .dateOfBirth(profileOpt.map(PatientProfile::getDateOfBirth).orElse(null))
                 .gender(profileOpt.map(PatientProfile::getGender).orElse(null))
                 .email(profileOpt.map(PatientProfile::getEmail).orElse(patient.getEmail()))
+                .allergies(profileOpt.map(PatientProfile::getAllergies).orElse(null))
+                .chronicConditions(profileOpt.map(PatientProfile::getChronicConditions).orElse(null))
                 .visits(visits)
                 .build();
     }

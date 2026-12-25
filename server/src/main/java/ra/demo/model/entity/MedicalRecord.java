@@ -55,9 +55,16 @@ public class MedicalRecord {
     @Column(name = "follow_up_date")
     private LocalDate followUpDate;
 
+    @Column(name = "prescription_code", unique = true, length = 40)
+    private String prescriptionCode;
+
     @Builder.Default
     @OneToMany(mappedBy = "medicalRecord", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PrescribedMedicine> prescribedMedicines = new ArrayList<>();
+
+    @Builder.Default
+    @OneToMany(mappedBy = "medicalRecord", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<LabResult> labResults = new ArrayList<>();
 
     private String fileUrl;
     private LocalDateTime createdAt;

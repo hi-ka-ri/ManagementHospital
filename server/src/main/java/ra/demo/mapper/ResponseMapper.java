@@ -2,11 +2,13 @@ package ra.demo.mapper;
 
 import ra.demo.model.dto.response.AppointmentResponse;
 import ra.demo.model.dto.response.AuditLogResponse;
+import ra.demo.model.dto.response.LabResultResponse;
 import ra.demo.model.dto.response.MedicalRecordResponse;
 import ra.demo.model.dto.response.ReviewResponse;
 import ra.demo.model.dto.response.UserResponse;
 import ra.demo.model.entity.Appointment;
 import ra.demo.model.entity.AuditLog;
+import ra.demo.model.entity.LabResult;
 import ra.demo.model.entity.MedicalRecord;
 import ra.demo.model.entity.Review;
 import ra.demo.model.entity.User;
@@ -69,6 +71,21 @@ public class ResponseMapper {
                 .build();
     }
 
+    public static LabResultResponse toLabResult(LabResult lr) {
+        if (lr == null) return null;
+        return LabResultResponse.builder()
+                .id(lr.getId())
+                .testName(lr.getTestName())
+                .resultValue(lr.getResultValue())
+                .unit(lr.getUnit())
+                .referenceRange(lr.getReferenceRange())
+                .abnormal(lr.isAbnormal())
+                .note(lr.getNote())
+                .attachmentUrl(lr.getAttachmentUrl())
+                .createdAt(lr.getCreatedAt())
+                .build();
+    }
+
     public static MedicalRecordResponse toRecord(MedicalRecord r) {
         return MedicalRecordResponse.builder()
                 .id(r.getId()).appointmentId(r.getAppointment().getId())
@@ -85,9 +102,14 @@ public class ResponseMapper {
                 .doctorReview(r.getDoctorReview())
                 .doctorAdvice(r.getDoctorAdvice())
                 .followUpDate(r.getFollowUpDate())
+                .prescriptionCode(r.getPrescriptionCode())
                 .medicines(r.getPrescribedMedicines() != null ?
                         r.getPrescribedMedicines().stream()
                                 .map(ResponseMapper::toPrescribedMedicine)
+                                .collect(Collectors.toList()) : null)
+                .labResults(r.getLabResults() != null ?
+                        r.getLabResults().stream()
+                                .map(ResponseMapper::toLabResult)
                                 .collect(Collectors.toList()) : null)
                 .symptomDescription(r.getAppointment() != null ? r.getAppointment().getSymptomDescription() : null)
                 .fileUrl(r.getFileUrl())

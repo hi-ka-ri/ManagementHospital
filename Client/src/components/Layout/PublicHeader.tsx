@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Heart, LogIn, Bot, CalendarPlus, Search, LayoutDashboard } from 'lucide-react';
+import { Heart, LogIn, Bot, CalendarPlus, Search, LayoutDashboard, QrCode } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const PublicHeader: React.FC = () => {
@@ -12,6 +12,8 @@ const PublicHeader: React.FC = () => {
       ? '/admin/dashboard'
       : user?.role === 'RECEPTIONIST'
       ? '/staff/counter'
+      : user?.role === 'PHARMACIST'
+      ? '/staff/inventory'
       : user?.role === 'DOCTOR'
       ? '/doctor/dashboard'
       : '/patient/portal';
@@ -47,6 +49,9 @@ const PublicHeader: React.FC = () => {
           </Link>
           <Link to="/booking/lookup" className={navLinkCls(location.pathname.startsWith('/booking/'))}>
             <Search size={15} /> Tra cứu phiếu hẹn
+          </Link>
+          <Link to="/verify/prescription" className={navLinkCls(location.pathname.startsWith('/verify/prescription'))}>
+            <QrCode size={15} /> Xác thực đơn thuốc
           </Link>
         </nav>
 

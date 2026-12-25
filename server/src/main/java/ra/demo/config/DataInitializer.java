@@ -416,7 +416,7 @@ public class DataInitializer {
                             .build()
             );
 
-            // Enrich seeded medical records with clinical vitals & doctor review
+            // Enrich seeded medical records with clinical vitals, doctor review, lab results & prescription codes
             mr1.setBloodPressure("120/80 mmHg");
             mr1.setHeartRate(82);
             mr1.setTemperature(37.6);
@@ -425,6 +425,17 @@ public class DataInitializer {
             mr1.setDoctorReview("Nghe phổi có ít ran ngáy rải rác 2 bên, không khó thở. Đáp ứng tốt với kháng sinh đường uống.");
             mr1.setDoctorAdvice("Uống nhiều nước ấm, tránh đồ lạnh và khói bụi. Tái khám ngay nếu sốt cao > 39°C hoặc khó thở.");
             mr1.setFollowUpDate(LocalDate.now().plusDays(5));
+            mr1.setPrescriptionCode("RX-20261224-DEMO1");
+            mr1.getLabResults().add(LabResult.builder()
+                    .medicalRecord(mr1)
+                    .testName("Tổng phân tích tế bào máu — Bạch cầu (WBC)")
+                    .resultValue("11.8")
+                    .unit("G/L")
+                    .referenceRange("4.0 - 10.0")
+                    .abnormal(true)
+                    .note("Bạch cầu tăng nhẹ phù hợp viêm đường hô hấp cấp")
+                    .createdAt(LocalDateTime.now().minusDays(2))
+                    .build());
             medicalRecordRepo.save(mr1);
 
             mr2.setBloodPressure("115/75 mmHg");
@@ -435,6 +446,17 @@ public class DataInitializer {
             mr2.setDoctorReview("Ấn đau nhẹ vùng thượng vị, không có dấu hiệu xuất huyết tiêu hóa. Triệu chứng điển hình trào ngược dạ dày thực quản.");
             mr2.setDoctorAdvice("Chia nhỏ bữa ăn, không nằm ngay sau ăn 2 giờ, hạn chế cà phê và đồ chua cay.");
             mr2.setFollowUpDate(LocalDate.now().plusDays(14));
+            mr2.setPrescriptionCode("RX-20261224-DEMO2");
+            mr2.getLabResults().add(LabResult.builder()
+                    .medicalRecord(mr2)
+                    .testName("Test nhanh HP hơi thở (Urea Breath Test)")
+                    .resultValue("Âm tính")
+                    .unit("")
+                    .referenceRange("Âm tính")
+                    .abnormal(false)
+                    .note("Không phát hiện nhiễm vi khuẩn H. pylori")
+                    .createdAt(LocalDateTime.now().minusDays(1))
+                    .build());
             medicalRecordRepo.save(mr2);
 
             ensureReceptionistAndProfiles(userRepo, specialtyRepo, doctorProfileRepo, patientProfileRepo);
@@ -615,6 +637,8 @@ public class DataInitializer {
                         .phone(p.getPhone() != null ? p.getPhone() : p.getUsername())
                         .email(p.getEmail())
                         .gender("Khác")
+                        .allergies(idx == 2 ? "Dị ứng Penicillin (nổi mẩn ngứa)" : null)
+                        .chronicConditions(idx == 2 ? "Viêm mũi dị ứng mạn tính" : null)
                         .createdAt(LocalDateTime.now())
                         .build());
             }

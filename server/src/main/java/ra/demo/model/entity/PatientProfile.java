@@ -43,6 +43,12 @@ public class PatientProfile {
     @Column
     private String email;
 
+    @Column(length = 1500)
+    private String allergies;
+
+    @Column(name = "chronic_conditions", length = 1500)
+    private String chronicConditions;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 }

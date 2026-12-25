@@ -15,6 +15,7 @@ import ra.demo.model.dto.request.PublicBookingRequest;
 import ra.demo.model.dto.response.*;
 import ra.demo.service.PaymentService;
 import ra.demo.service.PdfInvoiceService;
+import ra.demo.service.PdfPrescriptionService;
 import ra.demo.service.PublicAiTriageService;
 import ra.demo.service.PublicBookingService;
 import ra.demo.service.PublicClinicService;
@@ -33,6 +34,7 @@ public class PublicClinicController {
     private final PublicBookingService publicBookingService;
     private final PaymentService paymentService;
     private final PdfInvoiceService pdfInvoiceService;
+    private final PdfPrescriptionService pdfPrescriptionService;
 
     @GetMapping("/clinic-info")
     public ResponseEntity<ApiDataResponse<ClinicInfoResponse>> getClinicInfo() {
@@ -222,6 +224,18 @@ public class PublicClinicController {
                 .filename("HoaDonTongHop-" + appointmentId + ".pdf")
                 .build());
         return ResponseEntity.ok().headers(headers).body(pdf);
+    }
+
+    /** Xác thực công khai mã đơn thuốc điện tử từ QR (ẩn thông tin nhạy cảm) */
+    @GetMapping("/prescriptions/verify/{prescriptionCode}")
+    public ResponseEntity<ApiDataResponse<PrescriptionVerificationResponse>> verifyPrescription(
+            @PathVariable String prescriptionCode
+    ) {
+        return ResponseEntity.ok(ApiDataResponse.success(
+                "Đơn thuốc điện tử hợp lệ",
+                pdfPrescriptionService.verifyPrescriptionCode(prescriptionCode),
+                200
+        ));
     }
 
     private String resolveClientIp(HttpServletRequest request) {

@@ -124,6 +124,18 @@ export interface PrescribedMedicineRequest {
   instruction?: string;
 }
 
+export interface LabResult {
+  id?: number;
+  testName: string;
+  resultValue: string;
+  unit?: string;
+  referenceRange?: string;
+  abnormal: boolean;
+  note?: string;
+  attachmentUrl?: string;
+  createdAt?: string;
+}
+
 // ===================== MEDICAL RECORD =====================
 export interface MedicalRecord {
   id: number;
@@ -141,7 +153,9 @@ export interface MedicalRecord {
   doctorReview?: string;
   doctorAdvice?: string;
   followUpDate?: string;
+  prescriptionCode?: string;
   medicines?: PrescribedMedicine[];
+  labResults?: LabResult[];
   symptomDescription?: string;
   fileUrl?: string;
   createdAt: string;
@@ -481,7 +495,45 @@ export interface PatientPortalOverview {
   dateOfBirth?: string;
   gender?: string;
   email?: string;
+  allergies?: string;
+  chronicConditions?: string;
   visits: PatientPortalVisit[];
+}
+
+export interface DoctorExamContext {
+  appointmentId: number;
+  bookingCode?: string;
+  patientId: number;
+  patientCode: string;
+  patientName: string;
+  phone?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  allergies?: string;
+  chronicConditions?: string;
+  currentSymptoms?: string;
+  currentRecord?: MedicalRecord | null;
+  timeline: MedicalRecord[];
+}
+
+export interface PrescriptionVerification {
+  valid: boolean;
+  prescriptionCode: string;
+  clinicName: string;
+  doctorName: string;
+  doctorDegree?: string;
+  specialtyName?: string;
+  patientCode: string;
+  maskedPatientName: string;
+  issuedAt: string;
+  followUpDate?: string;
+  medicines: Array<{
+    medicineName: string;
+    unit: string;
+    quantity: number;
+    instruction?: string;
+  }>;
+  privacyNotice: string;
 }
 
 export interface DoctorExamRequest {
@@ -495,5 +547,8 @@ export interface DoctorExamRequest {
   doctorAdvice?: string;
   followUpDate?: string;
   medicines?: PrescribedMedicineRequest[];
+  labResults?: LabResult[];
+  allergies?: string;
+  chronicConditions?: string;
   fileUrl?: string;
 }

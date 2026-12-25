@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   UserCheck, Activity, HeartPulse, Thermometer, Wind, Scale,
-  Stethoscope, Pill, Bot, Loader2, CalendarClock, DoorOpen, ClipboardCheck, FileDown, CreditCard
+  Stethoscope, Pill, Bot, Loader2, CalendarClock, DoorOpen, ClipboardCheck,
+  FileDown, CreditCard, AlertTriangle, FlaskConical, QrCode, ExternalLink
 } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import { patientPortalApi } from '../../services/api';
@@ -54,6 +55,15 @@ const PatientPortalPage: React.FC = () => {
       triggerBlobDownload(res, `HoaDonTongHop-${appointmentId}.pdf`);
     } catch {
       setError('Không thể tải file PDF hóa đơn tổng hợp lúc này.');
+    }
+  };
+
+  const handleDownloadPrescriptionPdf = async (recordId: number) => {
+    try {
+      const res = await patientPortalApi.downloadPrescriptionPdf(recordId);
+      triggerBlobDownload(res, `DonThuoc-${recordId}.pdf`);
+    } catch {
+      setError('Không thể tải file PDF đơn thuốc lúc này.');
     }
   };
 
@@ -141,12 +151,27 @@ const PatientPortalPage: React.FC = () => {
             <strong className="text-white truncate block">{overview.email || '—'}</strong>
           </div>
         </div>
+
+        {(overview.allergies || overview.chronicConditions) && (
+          <div className="mt-4 pt-3 border-t border-white/15 flex flex-wrap gap-2 text-xs">
+            {overview.allergies && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/25 border border-red-300/40 text-white font-semibold">
+                <AlertTriangle size={13} /> Dị ứng: {overview.allergies}
+              </span>
+            )}
+            {overview.chronicConditions && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/25 border border-amber-200/40 text-white font-semibold">
+                <HeartPulse size={13} /> Bệnh nền / Mãn tính: {overview.chronicConditions}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Visits Timeline */}
       <div className="space-y-4">
         <h3 className="text-base font-bold text-gray-900">
-          Danh sách các đợt khám ({overview.visits.length})
+          Dòng thời gian khám bệnh — Mới nhất trước ({overview.visits.length} lượt)
         </h3>
 
         {overview.visits.length === 0 ? (
@@ -154,13 +179,15 @@ const PatientPortalPage: React.FC = () => {
             Bạn chưa có đợt khám nào được ghi nhận.
           </div>
         ) : (
-          overview.visits.map((visit) => {
+          <div className="relative pl-6 border-l-2 border-blue-200 space-y-5">
+          {overview.visits.map((visit) => {
             const rec = visit.medicalRecord;
             return (
               <div
                 key={visit.appointmentId}
-                className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
+                className="relative bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden"
               >
+                <span className="w-3.5 h-3.5 rounded-full bg-blue-600 absolute -left-[32px] top-5 ring-4 ring-slate-50" />
                 {/* Visit header */}
                 <div className="px-6 py-4 bg-slate-50/70 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
@@ -307,25 +334,95 @@ const PatientPortalPage: React.FC = () => {
                         )}
                       </div>
 
-                      {/* Prescribed Medicines + AI Explain */}
+                      {/* Structured Lab Results */}
+                      {rec.labResults && rec.labResults.length > 0 && (
+                        <div className="space-y-2.5">
+                          <div className="text-xs font-bold uppercase tracking-wide text-purple-700 flex items-center gap-1.5">
+                            <FlaskConical size={14} /> Kết quả Xét nghiệm / Cận lâm sàng ({rec.labResults.length})
+                          </div>
+                          <div className="overflow-x-auto border border-purple-100 rounded-xl">
+                            <table className="w-full text-xs">
+                              <thead className="bg-purple-50/70 text-purple-800 uppercase">
+                                <tr>
+                                  <th className="text-left px-3.5 py-2">Tên xét nghiệm</th>
+                                  <th className="text-left px-3.5 py-2">Kết quả</th>
+                                  <th className="text-left px-3.5 py-2">Khoảng tham chiếu</th>
+                                  <th className="text-left px-3.5 py-2">Đánh giá / Ghi chú</th>
+                                  <th className="text-right px-3.5 py-2">Tệp</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {rec.labResults.map((lr, idx) => (
+                                  <tr key={lr.id ?? idx} className="border-t border-purple-50">
+                                    <td className="px-3.5 py-2 font-semibold text-gray-900">{lr.testName}</td>
+                                    <td className={`px-3.5 py-2 font-bold ${lr.abnormal ? 'text-red-600' : 'text-gray-900'}`}>
+                                      {lr.resultValue} {lr.unit || ''}
+                                    </td>
+                                    <td className="px-3.5 py-2 text-gray-500">{lr.referenceRange || '—'}</td>
+                                    <td className="px-3.5 py-2">
+                                      {lr.abnormal ? (
+                                        <span className="inline-block px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold mr-1.5">Bất thường</span>
+                                      ) : (
+                                        <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold mr-1.5">Bình thường</span>
+                                      )}
+                                      {lr.note && <span className="text-gray-600">{lr.note}</span>}
+                                    </td>
+                                    <td className="px-3.5 py-2 text-right">
+                                      {lr.attachmentUrl ? (
+                                        <a href={lr.attachmentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline font-semibold">
+                                          <ExternalLink size={12} /> Xem
+                                        </a>
+                                      ) : '—'}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Prescribed Medicines + PDF QR + AI Explain */}
                       {rec.medicines && rec.medicines.length > 0 && (
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-xs font-bold uppercase tracking-wide text-gray-500 flex items-center gap-1.5">
                               <Pill size={14} className="text-blue-600" /> Đơn thuốc đã kê ({rec.medicines.length} loại)
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleExplainPrescription(rec.id)}
-                              disabled={explainingId === rec.id}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
-                            >
-                              {explainingId === rec.id ? (
-                                <><Loader2 size={13} className="animate-spin" /> Đang giải thích...</>
-                              ) : (
-                                <><Bot size={14} /> AI Giải thích đơn thuốc</>
+                              {rec.prescriptionCode && (
+                                <code className="ml-1 px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-mono text-[11px] normal-case">
+                                  {rec.prescriptionCode}
+                                </code>
                               )}
-                            </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadPrescriptionPdf(rec.id)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg transition-colors"
+                              >
+                                <FileDown size={14} /> Đơn thuốc PDF (có QR)
+                              </button>
+                              {rec.prescriptionCode && (
+                                <Link
+                                  to={`/verify/prescription/${encodeURIComponent(rec.prescriptionCode)}`}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-semibold rounded-lg no-underline"
+                                >
+                                  <QrCode size={13} /> Xác thực QR
+                                </Link>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleExplainPrescription(rec.id)}
+                                disabled={explainingId === rec.id}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
+                              >
+                                {explainingId === rec.id ? (
+                                  <><Loader2 size={13} className="animate-spin" /> Đang giải thích...</>
+                                ) : (
+                                  <><Bot size={14} /> AI Giải thích đơn thuốc</>
+                                )}
+                              </button>
+                            </div>
                           </div>
 
                           <div className="overflow-x-auto border border-gray-100 rounded-xl">
@@ -370,7 +467,8 @@ const PatientPortalPage: React.FC = () => {
                 </div>
               </div>
             );
-          })
+          })}
+          </div>
         )}
       </div>
     </div>

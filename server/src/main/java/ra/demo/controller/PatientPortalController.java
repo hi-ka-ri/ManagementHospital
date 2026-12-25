@@ -11,6 +11,7 @@ import ra.demo.model.dto.response.ApiDataResponse;
 import ra.demo.model.dto.response.PatientPortalOverviewResponse;
 import ra.demo.service.PatientPortalService;
 import ra.demo.service.PdfInvoiceService;
+import ra.demo.service.PdfPrescriptionService;
 
 import java.util.Map;
 
@@ -21,6 +22,7 @@ public class PatientPortalController {
 
     private final PatientPortalService patientPortalService;
     private final PdfInvoiceService pdfInvoiceService;
+    private final PdfPrescriptionService pdfPrescriptionService;
 
     @GetMapping("/overview")
     public ResponseEntity<ApiDataResponse<PatientPortalOverviewResponse>> getOverview(Authentication authentication) {
@@ -68,6 +70,20 @@ public class PatientPortalController {
         headers.setContentType(MediaType.APPLICATION_PDF);
         headers.setContentDisposition(ContentDisposition.attachment()
                 .filename("HoaDonTongHop-" + appointmentId + ".pdf")
+                .build());
+        return ResponseEntity.ok().headers(headers).body(pdf);
+    }
+
+    @GetMapping("/records/{recordId}/prescription-pdf")
+    public ResponseEntity<byte[]> downloadMyPrescriptionPdf(
+            @PathVariable Long recordId,
+            Authentication authentication
+    ) {
+        byte[] pdf = pdfPrescriptionService.generatePrescriptionPdf(recordId, authentication.getName());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("DonThuoc-" + recordId + ".pdf")
                 .build());
         return ResponseEntity.ok().headers(headers).body(pdf);
     }

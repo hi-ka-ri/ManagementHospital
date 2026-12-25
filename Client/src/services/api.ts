@@ -198,6 +198,8 @@ export const adminRecordApi = {
   getByDoctor: (doctorId: number, params?: object) =>
     api.get(`/api/v1/admin/records/doctor/${doctorId}`, { params }),
   delete: (id: number) => api.delete(`/api/v1/admin/records/${id}`),
+  downloadPrescriptionPdf: (id: number) =>
+    api.get(`/api/v1/admin/records/${id}/prescription-pdf`, { responseType: 'blob' }),
 };
 
 // ========== ADMIN — Dashboard ==========
@@ -337,6 +339,8 @@ export const publicApi = {
     api.get(`/api/v1/public/invoices/${encodeURIComponent(invoiceCode)}/pdf`, { responseType: 'blob' }),
   downloadCombinedInvoicePdf: (appointmentId: number) =>
     api.get(`/api/v1/public/appointments/${appointmentId}/combined-invoice-pdf`, { responseType: 'blob' }),
+  verifyPrescription: (code: string) =>
+    api.get(`/api/v1/public/prescriptions/verify/${encodeURIComponent(code)}`),
 };
 
 // ========== STAFF COUNTER (RECEPTIONIST / ADMIN) ==========
@@ -392,13 +396,26 @@ export const patientPortalApi = {
     api.get(`/api/v1/patient/portal/invoices/${encodeURIComponent(invoiceCode)}/pdf`, { responseType: 'blob' }),
   downloadCombinedInvoicePdf: (appointmentId: number) =>
     api.get(`/api/v1/patient/portal/appointments/${appointmentId}/combined-invoice-pdf`, { responseType: 'blob' }),
+  downloadPrescriptionPdf: (recordId: number) =>
+    api.get(`/api/v1/patient/portal/records/${recordId}/prescription-pdf`, { responseType: 'blob' }),
 };
 
 // ========== DOCTOR EXAM & CLINICAL REVIEW ==========
 export const doctorExamApi = {
   getExamAppointments: () => api.get('/api/v1/doctor/exams/appointments'),
+  getExamContext: (appointmentId: number) =>
+    api.get(`/api/v1/doctor/exams/appointments/${appointmentId}/context`),
   completeExamination: (appointmentId: number, data: object) =>
     api.post(`/api/v1/doctor/exams/appointments/${appointmentId}/complete`, data),
+  uploadLabAttachment: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post('/api/v1/doctor/exams/upload-attachment', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  downloadPrescriptionPdf: (recordId: number) =>
+    api.get(`/api/v1/doctor/exams/records/${recordId}/prescription-pdf`, { responseType: 'blob' }),
 };
 
 export default api;

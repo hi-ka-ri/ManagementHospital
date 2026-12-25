@@ -27,7 +27,9 @@ public class MedicalRecordResponse {
     private String doctorReview;
     private String doctorAdvice;
     private LocalDate followUpDate;
+    private String prescriptionCode;
     private List<PrescribedMedicineResponse> medicines;
+    private List<LabResultResponse> labResults;
     private String symptomDescription;
     private String fileUrl;
     private LocalDateTime createdAt;

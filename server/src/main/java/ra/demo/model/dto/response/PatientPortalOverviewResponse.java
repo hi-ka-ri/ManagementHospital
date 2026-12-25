@@ -23,6 +23,8 @@ public class PatientPortalOverviewResponse {
     private LocalDate dateOfBirth;
     private String gender;
     private String email;
+    private String allergies;
+    private String chronicConditions;
     private List<VisitItem> visits;
 
     @Getter

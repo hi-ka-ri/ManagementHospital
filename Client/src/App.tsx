@@ -8,6 +8,7 @@ import ClinicLandingPage from './pages/public/ClinicLandingPage';
 import PublicAiTriagePage from './pages/public/PublicAiTriagePage';
 import PublicBookingPage from './pages/public/PublicBookingPage';
 import PublicInvoicePage from './pages/public/PublicInvoicePage';
+import PrescriptionVerifyPage from './pages/public/PrescriptionVerifyPage';
 
 // Auth pages (NO public /register route)
 import LoginPage from './pages/auth/LoginPage';
@@ -60,6 +61,8 @@ function App() {
           <Route path="/triage" element={<PublicAiTriagePage />} />
           <Route path="/booking" element={<PublicBookingPage />} />
           <Route path="/booking/:code" element={<PublicInvoicePage />} />
+          <Route path="/verify/prescription" element={<PrescriptionVerifyPage />} />
+          <Route path="/verify/prescription/:code" element={<PrescriptionVerifyPage />} />
 
           {/* Auth Routes (public self-registration disabled -> redirect to /booking) */}
           <Route path="/login" element={<LoginPage />} />

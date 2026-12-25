@@ -46,5 +46,14 @@ public class DoctorExamRequest {
     @Valid
     private List<PrescribedMedicineRequest> medicines;
 
+    @Valid
+    private List<LabResultRequest> labResults;
+
+    @Size(max = 1500)
+    private String allergies;
+
+    @Size(max = 1500)
+    private String chronicConditions;
+
     private String fileUrl;
 }

@@ -14,6 +14,11 @@ import java.util.Optional;
 public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Long> {
     @EntityGraph(attributePaths = {"doctor", "patient", "appointment", "prescribedMedicines", "prescribedMedicines.medicine"})
     Optional<MedicalRecord> findByAppointmentId(Long appointmentId);
+
+    @EntityGraph(attributePaths = {"doctor", "patient", "appointment", "appointment.specialty", "prescribedMedicines", "prescribedMedicines.medicine"})
+    Optional<MedicalRecord> findByPrescriptionCode(String prescriptionCode);
+
+    boolean existsByPrescriptionCode(String prescriptionCode);
     Page<MedicalRecord> findByPatient(User patient, Pageable pageable);
 
     @EntityGraph(attributePaths = {"doctor", "prescribedMedicines", "prescribedMedicines.medicine"})

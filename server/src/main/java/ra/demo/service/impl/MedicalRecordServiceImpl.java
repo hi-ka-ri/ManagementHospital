@@ -107,6 +107,10 @@ public class MedicalRecordServiceImpl implements MedicalRecordService {
                         .build();
                 record.getPrescribedMedicines().add(pm);
             }
+            if (record.getPrescriptionCode() == null || record.getPrescriptionCode().isBlank()) {
+                record.setPrescriptionCode("RX-" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"))
+                        + "-" + String.format("%05d", Math.abs(java.util.UUID.randomUUID().getMostSignificantBits()) % 100000));
+            }
         }
 
         MedicalRecord saved = repo.save(record);
